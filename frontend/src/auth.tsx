@@ -5,7 +5,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { request, ApiError } from "./api";
+import { request, ApiError, invalidateSessionRequests } from "./api";
 import type { User } from "./types";
 interface Session {
   user: User | null;
@@ -42,6 +42,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (!controller.signal.aborted) setLoading(false);
       });
     const expire = () => {
+      invalidateSessionRequests();
       setUser(null);
       setMessage("Your session has ended. Please sign in again.");
     };
@@ -51,7 +52,51 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       window.removeEventListener("medsec:session-expired", expire);
     };
   }, [attempt]);
+  useEffect(() => {
+    if (!user) return;
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout>;
+    let checking = false;
+    async function revalidate() {
+      if (checking || controller.signal.aborted) return;
+      checking = true;
+      try {
+        const response = await request<{ user: User }>("/auth/me", {
+          signal: controller.signal,
+        });
+        if (!controller.signal.aborted && response.user.id !== user!.id) {
+          invalidateSessionRequests();
+          setUser(response.user);
+        }
+      } catch (error) {
+        if (
+          !controller.signal.aborted &&
+          error instanceof ApiError &&
+          error.status === 401
+        ) {
+          window.dispatchEvent(new Event("medsec:session-expired"));
+        }
+      } finally {
+        checking = false;
+        clearTimeout(timer);
+        if (!controller.signal.aborted) timer = setTimeout(revalidate, 15000);
+      }
+    }
+    const resume = () => {
+      void revalidate();
+    };
+    window.addEventListener("pageshow", resume);
+    window.addEventListener("focus", resume);
+    timer = setTimeout(revalidate, 15000);
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+      window.removeEventListener("pageshow", resume);
+      window.removeEventListener("focus", resume);
+    };
+  }, [user?.id]);
   async function login(email: string, password: string) {
+    invalidateSessionRequests();
     const data = await request<{ user: User }>("/auth/login", {
       method: "POST",
       body: { email, password },
@@ -61,6 +106,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
   async function logout() {
     await request<void>("/auth/logout", { method: "POST" });
+    invalidateSessionRequests();
     setUser(null);
     setMessage("");
   }

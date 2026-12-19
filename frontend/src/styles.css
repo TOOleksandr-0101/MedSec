@@ -114,7 +114,7 @@ a {
   margin-bottom: 10px;
 }
 .muted {
-  color: #677c84;
+  color: #596f77;
 }
 .button {
   border-radius: 8px;
@@ -201,13 +201,13 @@ textarea {
 }
 input::placeholder,
 textarea::placeholder {
-  color: #8a9b9f;
+  color: #596f77;
 }
 textarea {
   resize: vertical;
 }
 .field small {
-  color: #6c7f85;
+  color: #596f77;
   line-height: 1.5;
 }
 .form-grid {
@@ -324,7 +324,7 @@ textarea {
   justify-content: center;
   gap: 12px;
   min-height: 180px;
-  color: #6b7f83;
+  color: #596f77;
 }
 .spin {
   animation: spin 1s linear infinite;
@@ -468,7 +468,7 @@ textarea {
   justify-content: space-between;
   gap: 14px;
   font-size: 11px;
-  color: #7b8e94;
+  color: #596f77;
 }
 .login-content {
   max-width: 370px;
@@ -496,7 +496,7 @@ textarea {
   margin: 30px 0 17px;
   font-size: 9px;
   letter-spacing: 1.5px;
-  color: #819397;
+  color: #596f77;
 }
 .demo-divider:before,
 .demo-divider:after {
@@ -530,7 +530,7 @@ textarea {
 }
 .other-accounts {
   margin-top: 15px;
-  color: #698087;
+  color: #596f77;
   font-size: 11px;
 }
 .other-accounts summary {
@@ -542,7 +542,7 @@ textarea {
 }
 .login-note {
   margin-top: 22px;
-  color: #778b90;
+  color: #596f77;
   font-size: 11px;
   line-height: 1.7;
   display: flex;
@@ -555,7 +555,7 @@ textarea {
 .login-bottom {
   display: flex;
   justify-content: space-between;
-  color: #7e9095;
+  color: #596f77;
   font-size: 10px;
 }
 .app-shell {
@@ -596,12 +596,12 @@ textarea {
 }
 .workspace-label span:not(.workspace-icon) {
   font-size: 9px;
-  color: #81918f;
+  color: #596f77;
   display: block;
   margin-top: 4px;
 }
 .nav-label {
-  color: #8a9a9e;
+  color: #596f77;
   font-size: 9px;
   letter-spacing: 1.7px;
   font-weight: 650;
@@ -617,7 +617,7 @@ nav a {
   align-items: center;
   gap: 11px;
   padding: 13px 12px;
-  color: #698087;
+  color: #596f77;
   font-size: 12px;
   border-radius: 7px;
 }
@@ -655,7 +655,7 @@ nav a:hover {
   margin: 10px 0 7px;
 }
 .privacy-note p {
-  color: #7a8e88;
+  color: #596f77;
   font-size: 10px;
 }
 .profile {
@@ -688,7 +688,7 @@ nav a:hover {
 }
 .profile small {
   font-size: 10px;
-  color: #85969a;
+  color: #596f77;
   text-transform: capitalize;
   display: block;
   margin-top: 3px;
@@ -713,7 +713,7 @@ nav a:hover {
   display: flex;
   gap: 8px;
   align-items: center;
-  color: #7c9096;
+  color: #596f77;
   font-size: 11px;
 }
 .main-content {
@@ -736,7 +736,7 @@ nav a:hover {
   margin-bottom: 10px;
 }
 .page-heading p {
-  color: #71868d;
+  color: #596f77;
   margin-top: 11px;
   font-size: 12px;
 }
@@ -766,7 +766,7 @@ nav a:hover {
   font-size: 12px;
 }
 .privacy-strip p {
-  color: #6a887c;
+  color: #4c6d5e;
   font-size: 11px;
   margin-top: 4px;
 }
@@ -844,7 +844,7 @@ nav a:hover {
 }
 .card-meta span {
   display: block;
-  color: #8b9a9e;
+  color: #596f77;
   font-size: 10px;
   margin-bottom: 6px;
 }
@@ -858,7 +858,7 @@ nav a:hover {
   display: flex;
   align-items: center;
   gap: 7px;
-  color: #7c8d8a;
+  color: #596f77;
   font-size: 10px;
 }
 .card-bottom {
@@ -878,7 +878,7 @@ nav a:hover {
   justify-content: space-between;
   gap: 15px;
   font-size: 10px;
-  color: #8a9b9f;
+  color: #596f77;
   padding: 45px 0 23px;
   margin-top: auto;
 }
@@ -910,12 +910,13 @@ nav a:hover {
   font-size: 17px;
 }
 .empty p {
-  color: #7c8e93;
+  color: #596f77;
   font-size: 12px;
   max-width: 400px;
   margin: 10px auto 0;
 }
 .modal {
+  margin: auto;
   border: 1px solid #dce6e2;
   border-radius: 15px;
   width: min(720px, calc(100% - 32px));
@@ -955,7 +956,7 @@ nav a:hover {
   font-size: 12px;
 }
 .claim-list dt {
-  color: #70838a;
+  color: #596f77;
 }
 .claim-list dd {
   margin: 0;
@@ -1000,7 +1001,7 @@ nav a:hover {
 }
 .anchor-box p {
   font-size: 11px;
-  color: #71847b;
+  color: #596f77;
   display: flex;
   align-items: center;
   gap: 7px;
@@ -1035,7 +1036,7 @@ nav a:hover {
 .tabs button {
   border-bottom: 2px solid transparent;
   background: transparent;
-  color: #74898e;
+  color: #596f77;
   padding: 12px 3px;
   font-size: 12px;
 }
@@ -1074,7 +1075,7 @@ nav a:hover {
 .permission-row p,
 .audit-row p,
 .history-row p {
-  color: #7a8c91;
+  color: #596f77;
   font-size: 11px;
   margin-top: 6px;
 }
@@ -1083,7 +1084,7 @@ nav a:hover {
   display: block;
   margin-top: 6px;
   font-size: 10px;
-  color: #91a0a4;
+  color: #596f77;
 }
 .input-unit {
   position: relative;
@@ -1096,7 +1097,7 @@ nav a:hover {
   right: 13px;
   top: 14px;
   font-size: 12px;
-  color: #7c8e93;
+  color: #596f77;
 }
 .claim-choices {
   display: grid;
@@ -1120,7 +1121,7 @@ nav a:hover {
 .claim-choices small {
   font-size: 9px;
   margin-left: auto;
-  color: #7a8c90;
+  color: #596f77;
   background: #f2f5f3;
   padding: 3px 6px;
   border-radius: 4px;
@@ -1168,13 +1169,13 @@ nav a:hover {
 }
 .disclosure-preview p {
   font-size: 11px;
-  color: #7f8d86;
+  color: #596f77;
   padding: 4px 0;
 }
 .shared-summary {
   margin: 22px 0;
   font-size: 11px;
-  color: #73868b;
+  color: #596f77;
 }
 .review-actions {
   display: flex;
@@ -1183,7 +1184,7 @@ nav a:hover {
   flex-wrap: wrap;
 }
 .microcopy {
-  color: #7a8e94;
+  color: #596f77;
   font-size: 11px;
 }
 .demo-label {
@@ -1243,7 +1244,7 @@ nav a:hover {
   letter-spacing: 0.3px;
 }
 .check-row p {
-  color: #7a8b8f;
+  color: #596f77;
   font-size: 11px;
   margin-top: 5px;
 }
@@ -1476,4 +1477,17 @@ nav a:hover {
     animation-duration: 0.001ms !important;
     transition-duration: 0.001ms !important;
   }
+}
+
+.recovery-confirmation {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 12px 0;
+  line-height: 1.6;
+}
+.recovery-confirmation input {
+  margin-top: 3px;
+  accent-color: #087f68;
+  flex-shrink: 0;
 }

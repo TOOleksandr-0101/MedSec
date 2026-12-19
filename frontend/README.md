@@ -24,9 +24,9 @@ npm run build
 
 ## Integration base
 
-The frontend branch starts from main. During implementation, main contained only the original scaffold. Backend PR #1 had not landed in main. Backend integration uses `origin/feature/api` at `d462dc2`, in a separate local checkout. The frontend PR only changes `frontend/`. The team must land the backend through its own review process before running the combined main branch.
+The frontend branch starts from main. At final QA, main still contained the original scaffold and backend PR #1 was separate. Final integration uses approved `origin/feature/api` commit `9c5bd7abe2865e926dacb28d7869a5f93fbf2e12` and API v0.4.1, in a separate local checkout. The earlier baseline was `d462dc2` with API v0.4. The frontend PR only changes `frontend/`. The team must land the backend through its own review process before running the combined main branch.
 
-The implementation follows approved API contract v0.4 and was checked against backend routes and schemas. Actual unregistered anchors return `confirmations: null`, which the frontend supports. Health exposes reachability, mode and network, not synchronization progress. Verification history deliberately returns `verifiedClaims: null`. No endpoints or request fields have been added.
+The implementation follows approved API contract v0.4.1 and was checked against backend routes and schemas. Actual unregistered anchors return `confirmations: null`, which the frontend supports. Health exposes reachability, mode and network, not synchronization progress. Verification history deliberately returns `verifiedClaims: null`. No endpoints or request fields have been added. v0.4.1 changes timeout and evidence semantics without changing API shapes. Anchor submission can take 60 seconds. The UI permits 75 seconds and treats an interrupted or failed server response conservatively as an unresolved outcome.
 
 ## Three-minute demonstration
 
@@ -35,7 +35,7 @@ The implementation follows approved API contract v0.4 and was checked against ba
 3. Sign in as University. Review the shared credential and select Verify credential. Inspect every check returned by the backend. Select Test modified credential to flip the fitness claim in an independent local copy while preserving the signature and signed digests. The real backend returns the result.
 4. Sign in as Student and revoke access under Access permissions. Sign back in as University. The active list no longer contains the grant. An already open review observes revocation during its next access refresh or verification request.
 
-Use the real Zcash service for a confirmed testnet result. With the backend simulator, the interface displays exactly `SIMULATED — not on Zcash`, excludes explorer links, and renders `INDETERMINATE` in amber. With the service stopped, health reports disconnected and registration errors remain visible with a retry action. A failed registration may be retried; a submitted or confirmed registration cannot be resubmitted.
+Use the real Zcash service for a confirmed testnet result. With the backend simulator, the interface displays exactly `SIMULATED — not on Zcash`, excludes explorer links, and renders `INDETERMINATE` in amber. With the service stopped, health reports disconnected and registration errors remain visible with a retry action. A known failed registration may be retried. A submitted or confirmed registration cannot be resubmitted. An unresolved submission disables further POST attempts, including after a dialog reopen or page reload. Check registration status first. If MedSec has no transaction, the wallet owner must check the service and wallet before explicitly enabling another submission under Wallet-owner recovery. This action does not broadcast anything.
 
 ## Structure and decisions
 
@@ -47,13 +47,13 @@ Use the real Zcash service for a confirmed testnet result. With the backend simu
 - `src/pages/University.tsx` uses backend presentations verbatim, displays all returned checks and runs the modified-copy demonstration.
 - `src/components/ui.tsx` provides shared status, network, dialog and verification components.
 
-React Router isolates role-specific routes. Session changes unmount sensitive screens. Requests are aborted on screen changes; stale results are ignored. Medical records are held only in memory and are never persisted in localStorage. The university code never calls the private medical endpoint. Requests are not logged. Dialogs use the native modal element for focus trapping and Escape handling. Reduced motion and keyboard focus are supported.
+React Router isolates role-specific routes. Session changes unmount sensitive screens. Requests are aborted on screen changes; stale results are ignored. Medical records are held only in memory and are never persisted in localStorage. sessionStorage contains only UUID-based unresolved-registration markers and no claim values, notes or credentials. The university code never calls the private medical endpoint. Requests are not logged. Dialogs use the native modal element for focus trapping and Escape handling. Reduced motion and keyboard focus are supported.
 
 ## Interpretation and limitations
 
 Document authenticity and medical fitness are displayed separately. `VALID` means the seven authenticity checks passed; a valid credential may state that the holder is not fit for study. Only backend results determine validity. Simulated or unavailable checks remain indeterminate when no other check fails.
 
-Access revocation prevents subsequent MedSec access and verification. It cannot erase previously received copies. Access views refresh every five seconds; every protected operation is still authorized by the backend. A signed credential proves an issuer's statement, not medical truth or legal admissibility. Real institutional integrations and real patient records are outside this synthetic prototype.
+Access revocation prevents subsequent MedSec access and verification. It cannot erase previously received copies. Open university presentations recheck session identity and active grants every five seconds. A failed reconfirmation clears the presentation and current result. A 15-second freshness watchdog bounds stale display if requests hang. Offline events clear the data immediately. Recovery fetches the presentation again after authorization checks. Confirmed revoked or expired access is terminal for the open review. Every protected operation is still authorized by the backend. Individual live verification results clear after 30 seconds and before re-verification. History entries remain explicitly historical and contain no claim values. Expiry timers rearm at the browser timer limit, including for 90-day grants. A signed credential proves an issuer's statement, not medical truth or legal admissibility. Real institutional integrations and real patient records are outside this synthetic prototype.
 
 The frontend relies on the backend and blockchain service for verification, authentication and truthful network reporting. It is a hackathon prototype and has not undergone a production security assessment. Real testnet confirmation requires the separate blockchain team's integration.
 
@@ -74,12 +74,29 @@ npm run test:e2e
 
 The DOM integration test drives React through all roles and uses real backend responses with the simulator. Playwright tests exercise Chrome desktop and mobile against http://localhost:5173. Chrome must be installed. Tests create synthetic credentials and grants, so use an isolated demo database. Without MEDSEC_TEST_PASSWORD, integration and browser workflow tests are skipped.
 
-### Verification during implementation
+### Verification during final integration QA
 
-- TypeScript and production Vite build passed.
-- Backend suite passed all 104 tests on the inspected backend commit.
+- Clean `npm ci`, TypeScript and production Vite build passed.
+- Frontend tests passed with `MEDSEC_TEST_PASSWORD` configured. See `INTEGRATION_READINESS.md` for exact passed, failed and skipped counts. The real-backend React workflow executed successfully and was not skipped.
+- Backend suite passed 109 tests, with 0 failed and 1 explicitly skipped real-Zcash test, on backend commit `9c5bd7abe2865e926dacb28d7869a5f93fbf2e12`.
 - React DOM integration completed issuance, simulated anchoring, selective sharing, backend verification, modified-copy failure, revocation and a 403 presentation fetch after revocation.
 - Interactive Chrome walkthrough confirmed issuance, private details, sharing, all seven checks, INDETERMINATE in simulation, DISCLOSURE_INTEGRITY failure for a changed claim, access revocation and audit history.
-- Mobile navigation and layout were inspected at 390 × 844. No horizontal document overflow was observed. The browser console had no application errors during that walkthrough.
+- Desktop modal centering, muted text contrast and mobile navigation were reviewed. Mobile layout and dialogs were inspected at 390 × 844. No horizontal document overflow was observed. The browser console had no application errors during that walkthrough.
 - Standalone Playwright execution was blocked by the host sandbox aborting Chrome at launch. Browser tests are supplied but that runner has not completed on this host.
 - Real Zcash testnet registration has not been tested because the inspected backend base contains only the development simulator and the blockchain team's implementation is separate.
+
+
+## Final QA and real testnet browser scenario
+
+The integration readiness report is [INTEGRATION_READINESS.md](INTEGRATION_READINESS.md). It records the backend commit, test counts, browser evidence and remaining dependencies.
+
+The simulator-based browser workflow remains in `test/e2e/workflow.spec.ts`. The separate `real-testnet.spec.ts` scenario is explicitly opt-in and uses a synthetic credential already confirmed on testnet. It never calls the anchor POST endpoint and asserts that no broadcast request occurs. The wallet owner must authorize the original testnet registration separately. Use an active credential owned by `student@medsec.demo` and issued by the demo clinic.
+
+```bash
+# Export MEDSEC_TEST_PASSWORD locally first. It is the existing seed password.
+MEDSEC_REAL_TESTNET=1 MEDSEC_REAL_CREDENTIAL_ID=<already-confirmed-synthetic-credential-uuid> npm run test:e2e -- real-testnet.spec.ts
+```
+
+The scenario requires `confirmed`, `zcash-testnet`, `testnet`, at least one confirmation, all seven checks, `BLOCKCHAIN_ANCHOR: PASS` and `VALID`. An explorer link alone is insufficient evidence of a shielded memo commitment.
+
+If file watching is unavailable in a sandbox, restart Vite before checking the final build or set `CHOKIDAR_USEPOLLING=true` locally. No repository configuration change is needed.

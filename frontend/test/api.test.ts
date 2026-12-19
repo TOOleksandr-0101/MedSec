@@ -76,3 +76,41 @@ describe("API transport contract", () => {
     window.removeEventListener("medsec:session-expired", listener);
   });
 });
+
+it("discards a late response from a previous login", async () => {
+  const { invalidateSessionRequests } = await import("../src/api");
+  let resolve: ((response: Response) => void) | undefined;
+  vi.stubGlobal(
+    "fetch",
+    vi.fn().mockImplementation(
+      () =>
+        new Promise((done) => {
+          resolve = done;
+        }),
+    ),
+  );
+  const pending = request("/credentials");
+  invalidateSessionRequests();
+  resolve!(
+    Response.json({ data: { credentials: [{ medical: "synthetic" }] } }),
+  );
+  await expect(pending).rejects.toMatchObject({ name: "AbortError" });
+});
+
+it("does not publish an aborted response even if a transport resolves late", async () => {
+  const controller = new AbortController();
+  let resolve: ((response: Response) => void) | undefined;
+  vi.stubGlobal(
+    "fetch",
+    vi.fn().mockImplementation(
+      () =>
+        new Promise((done) => {
+          resolve = done;
+        }),
+    ),
+  );
+  const pending = request("/credentials", { signal: controller.signal });
+  controller.abort();
+  resolve!(Response.json({ data: { credentials: [] } }));
+  await expect(pending).rejects.toMatchObject({ name: "AbortError" });
+});

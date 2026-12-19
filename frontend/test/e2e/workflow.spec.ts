@@ -1,7 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 const password = process.env.MEDSEC_TEST_PASSWORD;
 test.skip(
-  !password,
+  !password || process.env.MEDSEC_REAL_TESTNET === "1",
   "Set MEDSEC_TEST_PASSWORD to the seeded backend password. Start the backend, blockchain simulator and Vite first.",
 );
 async function login(page: Page, email: string) {

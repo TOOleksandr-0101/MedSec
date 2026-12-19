@@ -19,7 +19,10 @@ export function useResource<T>(path: string, interval?: number) {
           setError(null);
         }
       } catch (failure) {
-        if (!controller.signal.aborted) setError(failure);
+        if (!controller.signal.aborted) {
+          setData(null);
+          setError(failure);
+        }
       } finally {
         if (!controller.signal.aborted) {
           setLoading(false);
@@ -58,7 +61,11 @@ export function useOperation() {
     try {
       await action(controller.current.signal);
     } catch (failure) {
-      if (!controller.current.signal.aborted) setError(failure);
+      if (
+        !controller.current.signal.aborted &&
+        !(failure instanceof Error && failure.name === "AbortError")
+      )
+        setError(failure);
     } finally {
       busyRef.current = false;
       if (!controller.current.signal.aborted) setBusy(false);

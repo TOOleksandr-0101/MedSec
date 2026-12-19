@@ -30,6 +30,7 @@ import {
   Status,
 } from "../components/ui";
 import { ShareForm } from "./Sharing";
+import { useAnchorSubmission } from "../anchorSubmission";
 export default function Credentials() {
   const { user } = useAuth();
   const clinic = user?.role === "clinic";
@@ -55,13 +56,11 @@ export default function Credentials() {
     let timer: ReturnType<typeof setTimeout>;
     async function monitor() {
       const results = await Promise.allSettled(
-        pendingIds
-          .split(",")
-          .map((id) =>
-            request<{ blockchain: Anchor }>(`/credentials/${id}/anchor`, {
-              signal: controller.signal,
-            }),
-          ),
+        pendingIds.split(",").map((id) =>
+          request<{ blockchain: Anchor }>(`/credentials/${id}/anchor`, {
+            signal: controller.signal,
+          }),
+        ),
       );
       if (controller.signal.aborted) return;
       const failure = results.find((result) => result.status === "rejected");
@@ -146,7 +145,11 @@ export default function Credentials() {
       ) : (
         <div className="credential-grid">
           {resource.data.credentials.map((credential) => (
-            <article className="credential-card" key={credential.id}>
+            <article
+              className="credential-card"
+              key={credential.id}
+              data-credential-id={credential.id}
+            >
               <div className="card-top">
                 <span className="document-icon">
                   <FileCheck2 size={24} />
@@ -383,6 +386,11 @@ function CredentialDetails({
   const [reason, setReason] = useState("ISSUED_IN_ERROR");
   const [confirmRevoke, setConfirmRevoke] = useState(false);
   const operation = useOperation();
+  const submission = useAnchorSubmission(initial.id, (blockchain) => {
+    setCredential((current) => ({ ...current, blockchain }));
+    updated();
+  });
+  const [operatorChecked, setOperatorChecked] = useState(false);
   const generation = useRef(0);
   useEffect(() => {
     if (credential.blockchain.status !== "submitted") return;
@@ -445,29 +453,73 @@ function CredentialDetails({
       </details>
       <AnchorDetails anchor={credential.blockchain} />
       <ErrorNotice error={pollError} />
+      {clinic && submission.unresolved && (
+        <div className="notice warning" role="alert">
+          <div>
+            <strong>
+              {submission.submitting
+                ? "Building and broadcasting the transaction…"
+                : "Registration outcome needs confirmation"}
+            </strong>
+            <p>
+              {submission.submitting
+                ? "This can take up to 60 seconds. Keep this dialog open."
+                : "The transaction may have been broadcast. Check the service or wallet before any new submission. An empty MedSec record does not prove that nothing was sent."}
+            </p>
+            {!submission.submitting && (
+              <button
+                className="text-link"
+                disabled={operation.busy}
+                onClick={() => void operation.run(submission.reconcile)}
+              >
+                Check registration status
+              </button>
+            )}
+            {!submission.submitting && (
+              <details className="technical-details">
+                <summary>Wallet-owner recovery</summary>
+                <p>
+                  If a transaction exists, reconcile it with the blockchain
+                  service. Enable a new submission only after the wallet owner
+                  has checked and confirmed that no transaction was broadcast.
+                </p>
+                <label className="recovery-confirmation">
+                  <input
+                    type="checkbox"
+                    checked={operatorChecked}
+                    onChange={(event) =>
+                      setOperatorChecked(event.target.checked)
+                    }
+                  />
+                  The wallet owner checked the service and wallet and confirmed
+                  no broadcast.
+                </label>
+                <button
+                  className="button secondary small"
+                  disabled={!operatorChecked || operation.busy}
+                  onClick={() => {
+                    submission.releaseAfterOperatorCheck();
+                    setOperatorChecked(false);
+                  }}
+                >
+                  Enable a new submission
+                </button>
+              </details>
+            )}
+          </div>
+        </div>
+      )}
       {clinic &&
         credential.status !== "revoked" &&
         ["not_registered", "failed"].includes(credential.blockchain.status) && (
           <button
-            disabled={operation.busy}
+            disabled={operation.busy || submission.unresolved}
             className="button primary"
-            onClick={() =>
-              void operation.run(async (signal) => {
-                const data = await request<{ blockchain: Anchor }>(
-                  `/credentials/${credential.id}/anchor`,
-                  { method: "POST", signal },
-                );
-                if (!signal.aborted) {
-                  setCredential((current) => ({
-                    ...current,
-                    blockchain: data.blockchain,
-                  }));
-                  updated();
-                }
-              })
-            }
+            onClick={() => void operation.run(submission.submit)}
           >
-            Register commitment
+            {submission.submitting
+              ? "Registering commitment…"
+              : "Register commitment"}
           </button>
         )}
       <div className="private-section">

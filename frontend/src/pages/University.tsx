@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ArrowRight,
   FileCheck2,
@@ -8,6 +8,8 @@ import {
 } from "lucide-react";
 import { ApiError, request } from "../api";
 import { useOperation, useResource } from "../hooks";
+import { useAuth } from "../auth";
+import { scheduleDeadline, usePresentationAccess } from "../usePresentation";
 import {
   claimLabels,
   displayValue,
@@ -115,7 +117,11 @@ export default function University({ history = false }: { history?: boolean }) {
           ) : (
             <div className="credential-grid">
               {grants.data.grants.map((grant) => (
-                <article className="credential-card" key={grant.id}>
+                <article
+                  className="credential-card"
+                  key={grant.id}
+                  data-grant-id={grant.id}
+                >
                   <div className="card-top">
                     <span className="document-icon">
                       <FileCheck2 size={24} />
@@ -164,7 +170,7 @@ export default function University({ history = false }: { history?: boolean }) {
     </>
   );
 }
-function Review({
+export function Review({
   grant,
   close,
   refresh,
@@ -173,92 +179,22 @@ function Review({
   close: () => void;
   refresh: () => void;
 }) {
-  const [presentation, setPresentation] = useState<Presentation | null>(null);
+  const { user } = useAuth();
+  const access = usePresentationAccess(grant, user!.id);
+  const { presentation, generation: sequence } = access;
   const [result, setResult] = useState<Verification | null>(null);
   const [modified, setModified] = useState(false);
-  const [denied, setDenied] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState<unknown>(null);
-  const [attempt, setAttempt] = useState(0);
   const operation = useOperation();
-  const sequence = useRef(0);
   useEffect(() => {
-    const controller = new AbortController();
-    const current = ++sequence.current;
-    setLoading(true);
-    setPresentation(null);
-    setResult(null);
-    setLoadError(null);
-    request<{ presentation: Presentation }>(
-      `/grants/${grant.id}/presentation`,
-      { signal: controller.signal },
-    )
-      .then((data) => {
-        if (!controller.signal.aborted && current === sequence.current) {
-          setPresentation(data.presentation);
-          setDenied(false);
-        }
-      })
-      .catch((error) => {
-        if (!controller.signal.aborted) {
-          setLoadError(error);
-          if (error instanceof ApiError && [403, 404].includes(error.status))
-            setDenied(true);
-        }
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setLoading(false);
-      });
-    return () => {
-      controller.abort();
-    };
-  }, [grant.id, attempt]);
-  // A short refresh window removes a presentation when the backend reports a grant has ended.
+    if (access.state !== "active") setResult(null);
+  }, [access.state]);
   useEffect(() => {
-    const controller = new AbortController();
-    let timer: ReturnType<typeof setTimeout>;
-    async function checkAccess() {
-      try {
-        const data = await request<{ grants: Grant[] }>(
-          "/grants?status=active",
-          { signal: controller.signal },
-        );
-        if (
-          !controller.signal.aborted &&
-          !data.grants.some((item) => item.id === grant.id)
-        ) {
-          sequence.current++;
-          setDenied(true);
-          setPresentation(null);
-          setResult(null);
-          return;
-        }
-      } catch (error) {
-        if (!controller.signal.aborted) setLoadError(error);
-      }
-      if (!controller.signal.aborted) timer = setTimeout(checkAccess, 5000);
-    }
-    timer = setTimeout(checkAccess, 5000);
-    const expiry = setTimeout(
-      () => {
-        sequence.current++;
-        setDenied(true);
-        setPresentation(null);
-        setResult(null);
-      },
-      Math.min(
-        Math.max(0, new Date(grant.expiresAt).getTime() - Date.now()),
-        2147483647,
-      ),
-    );
-    return () => {
-      controller.abort();
-      clearTimeout(timer);
-      clearTimeout(expiry);
-    };
-  }, [grant.id, grant.expiresAt]);
+    if (!result) return;
+    return scheduleDeadline(Date.now() + 30000, () => setResult(null));
+  }, [result]);
   async function verify(tamper: boolean) {
-    if (!presentation || denied) return;
+    if (!presentation || access.state !== "active") return;
+    setResult(null);
     const current = sequence.current;
     await operation.run(async (signal) => {
       try {
@@ -281,9 +217,7 @@ function Review({
                 check.name === "ACCESS_GRANT" && check.status === "FAIL",
             )
           ) {
-            sequence.current++;
-            setPresentation(null);
-            setDenied(true);
+            access.clear("denied");
           }
           setResult(data.verification);
           setModified(tamper);
@@ -295,24 +229,29 @@ function Review({
           error instanceof ApiError &&
           [403, 404].includes(error.status)
         ) {
-          sequence.current++;
-          setPresentation(null);
+          access.clear("denied");
           setResult(null);
-          setDenied(true);
         }
+        if (!(error instanceof ApiError && [403, 404].includes(error.status)))
+          access.clear("unavailable");
         throw error;
       }
     });
   }
   return (
     <Modal title="Review medical credential" close={close}>
-      {denied ? (
+      {access.state === "denied" ? (
         <div className="notice error" role="alert">
           Access is no longer available. The student may have revoked permission
           or the grant may have expired.
         </div>
-      ) : loading ? (
+      ) : access.state === "checking" ? (
         <Spinner label="Retrieving permitted claims…" />
+      ) : access.state === "unavailable" ? (
+        <div className="notice warning" role="alert">
+          Access could not be reconfirmed. Disclosed information has been
+          hidden. Check your connection and retry.
+        </div>
       ) : (
         presentation && (
           <>
@@ -364,26 +303,31 @@ function Review({
           </>
         )
       )}
-      <ErrorNotice error={loadError} />
-      {Boolean(loadError) && !denied && (
-        <button
-          className="text-link"
-          onClick={() => setAttempt((value) => value + 1)}
-        >
+      <ErrorNotice error={access.error} />
+      {access.state === "unavailable" && (
+        <button className="text-link" onClick={access.refresh}>
           Retry loading
         </button>
       )}
       <ErrorNotice error={operation.error} />
-      {result && (
-        <>
-          {modified && (
-            <div className="demo-label">
-              <FlaskConical size={16} /> EDUCATIONAL TEST · MODIFIED COPY
-            </div>
-          )}
-          <VerificationView verification={result} />
-        </>
-      )}
+      {result &&
+        (access.state === "active" ||
+          result.checks.some(
+            (check) => check.name === "ACCESS_GRANT" && check.status === "FAIL",
+          )) && (
+          <>
+            {modified && (
+              <div className="demo-label">
+                <FlaskConical size={16} /> EDUCATIONAL TEST · MODIFIED COPY
+              </div>
+            )}
+            <p className="microcopy">
+              This result reflects the last check and clears after 30 seconds.
+              Verify again to check current status.
+            </p>
+            <VerificationView verification={result} />
+          </>
+        )}
     </Modal>
   );
 }

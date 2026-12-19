@@ -313,3 +313,28 @@ it("expires a verification result even while consent remains active", async () =
   expect(screen.queryByRole("heading", { name: "INDETERMINATE" })).toBeNull();
   expect(screen.getByText("Private Demo Name")).toBeTruthy();
 });
+
+it("reloads the presentation after a verification-only network failure", async () => {
+  vi.mocked(request).mockImplementation(async (path) => {
+    if (path === "/verifications")
+      throw new TypeError("Verification connection lost");
+    return (
+      path === "/auth/me"
+        ? { user: { id: identity } }
+        : path.includes("/presentation")
+          ? { presentation }
+          : { grants: [grant] }
+    ) as never;
+  });
+  render(<Review grant={grant} close={() => {}} refresh={() => {}} />);
+  await settle();
+  fireEvent.click(
+    screen.getByRole("button", { name: "Verify credential", exact: true }),
+  );
+  await settle();
+  expect(screen.queryByText("Private Demo Name")).toBeNull();
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(ACCESS_POLL_MS);
+  });
+  expect(screen.getByText("Private Demo Name")).toBeTruthy();
+});

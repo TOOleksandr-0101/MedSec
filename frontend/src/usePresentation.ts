@@ -33,9 +33,11 @@ export function usePresentationAccess(grant: Grant, userId: string) {
   const [error, setError] = useState<unknown>(null);
   const [revision, setRevision] = useState(0);
   const generation = useRef(0);
+  const terminalState = useRef(false);
   const refresh = useCallback(() => setRevision((value) => value + 1), []);
   const clear = useCallback((next: AccessState) => {
     generation.current++;
+    terminalState.current = next === "denied";
     setPresentation(null);
     setState(next);
   }, []);
@@ -46,18 +48,17 @@ export function usePresentationAccess(grant: Grant, userId: string) {
     let poll: ReturnType<typeof setTimeout>;
     let freshness: ReturnType<typeof setTimeout>;
     let stopExpiry = () => {};
-    let loaded = false;
-    let terminal = false;
+    let loadedVersion = -1;
     clear("checking");
     setError(null);
     function suspend(next: AccessState, failure?: unknown) {
-      loaded = false;
+      if (terminalState.current && next !== "denied") return;
+      loadedVersion = -1;
       clearTimeout(freshness);
       clear(next);
       inFlight?.abort();
       if (failure) setError(failure);
       if (next === "denied") {
-        terminal = true;
         clearTimeout(poll);
       }
     }
@@ -69,7 +70,7 @@ export function usePresentationAccess(grant: Grant, userId: string) {
     }
     expireAt(grant.expiresAt);
     async function check() {
-      if (owner.signal.aborted || terminal) return;
+      if (owner.signal.aborted || terminalState.current) return;
       if (!navigator.onLine) {
         suspend("unavailable");
         return;
@@ -99,14 +100,14 @@ export function usePresentationAccess(grant: Grant, userId: string) {
           return;
         }
         expireAt(active.expiresAt);
-        if (!loaded) {
+        if (loadedVersion !== version) {
           const response = await request<{ presentation: Presentation }>(
             `/grants/${grant.id}/presentation`,
             { signal, timeoutMs: 8000 },
           );
           if (signal.aborted || version !== generation.current) return;
           setPresentation(response.presentation);
-          loaded = true;
+          loadedVersion = version;
         }
         setState("active");
         setError(null);
@@ -121,13 +122,17 @@ export function usePresentationAccess(grant: Grant, userId: string) {
           failure instanceof ApiError && [403, 404].includes(failure.status);
         suspend(denied ? "denied" : "unavailable", failure);
       } finally {
-        if (!owner.signal.aborted && !terminal && inFlight === current)
+        if (
+          !owner.signal.aborted &&
+          !terminalState.current &&
+          inFlight === current
+        )
           poll = setTimeout(check, ACCESS_POLL_MS);
       }
     }
     const offline = () => suspend("unavailable");
     const resume = () => {
-      if (!terminal) {
+      if (!terminalState.current) {
         suspend("unavailable");
         clearTimeout(poll);
         void check();

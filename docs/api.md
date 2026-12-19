@@ -1,6 +1,6 @@
 # MedSec — Shared API Contract
 
-**Status:** v0.2 — approved by the team on 2026-12-19. Implementation in progress on `feature/api`.
+**Status:** v0.3 — approved by the team on 2026-12-19. Implementation in progress on `feature/api`.
 **Owner:** `feature/api` (backend). Changes to sections 5 (blockchain service) and 3 (crypto formats) must be agreed with `feature/zcash`; changes to request/response shapes must be agreed with `feature/ui`.
 
 > All data used by MedSec is **synthetic**. MedSec is a hackathon prototype. It is not production-ready and makes no claim of regulatory compliance (HIPAA, GDPR, Kazakhstan personal-data law, etc.).
@@ -626,7 +626,7 @@ Body `{}`. Owner only. `200` → updated `AccessGrant`. `409` if not active. Eff
 
 #### `GET /api/grants/:id/presentation` 🏛
 
-Only for a member of the grantee university while the grant is `active`; otherwise `404` (unknown/foreign grant) or `403` with code `FORBIDDEN` and message stating the grant is revoked/expired. Logged as `PRESENTATION_ACCESSED`.
+Only for a member of the grantee university while the grant is `active` (the credential itself may be revoked or expired — verification will then report it); otherwise `404` (unknown/foreign grant) or `403` with code `FORBIDDEN` and message stating the grant is revoked/expired. Logged as `PRESENTATION_ACCESSED`.
 
 `200` → `{ "data": { "presentation": Presentation } }`
 
@@ -674,6 +674,8 @@ Malformed presentations (wrong shape/types) → `400 VALIDATION_ERROR`; nothing 
 #### `GET /api/verifications` 🏛
 
 Verification history of the caller's organization. `200` → `{ "data": { "verifications": VerificationResult[] } }`
+
+Data minimization: claim values are never stored, so `verifiedClaims` is always `null` in the history. The values are only returned once, in the `POST /api/verifications` response.
 
 ### 4.8 Issuer public keys
 
@@ -853,3 +855,4 @@ The demo password is set by `SEED_DEMO_PASSWORD` in the local `.env` (see `backe
 |---|---|---|
 | 0.1 | 2026-12-19 | Initial draft for team review |
 | 0.2 | 2026-12-19 | Team approval. Added: exact canonical JSON rules + test vector (§3.1), trusted issuer key registry (§3.8), mandatory-claim disclosure policy and `DISCLOSURE_POLICY` check (§2.3, §4.7), `SIMULATED` check status — simulation can never be `VALID` (§2.5, §2.8), Origin validation and hardened session cookie (§1.3), consent/revocation semantics and non-erasure of disclosed data (§6) |
+| 0.3 | 2026-12-19 | Clarified: verification history never contains claim values (§4.7); presentations are served for revoked/expired credentials so verification can report the reason (§4.6). No breaking changes. |

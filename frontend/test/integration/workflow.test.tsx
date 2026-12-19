@@ -216,7 +216,13 @@ it.skipIf(!password)(
     ).toHaveLength(0);
     await logout();
     expect(screen.queryByText(holder)).toBeNull();
-    expect(localStorage.length).toBe(0);
+    // Vitest aliases window and document.defaultView to the Node global.
+    // Its jsdom instance retains the actual browser window on Node >= 25.
+    const browserWindow = (globalThis as typeof globalThis & {
+      jsdom: { window: Window };
+    }).jsdom.window;
+    expect(browserWindow.document).toBe(document);
+    expect(browserWindow.localStorage.length).toBe(0);
   },
   60000,
 );

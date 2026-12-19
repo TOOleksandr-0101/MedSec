@@ -9,7 +9,14 @@ async function login(page: Page, email: string) {
   await page.getByLabel("Email address").fill(email);
   await page.getByLabel("Password", { exact: true }).fill(password!);
   await page.getByRole("button", { name: "Sign in to workspace" }).click();
-  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+  const authenticatedControl = page
+    .getByRole("button", { name: "Sign out", exact: true })
+    .or(page.getByRole("button", { name: "Open navigation", exact: true }))
+    .filter({ visible: true });
+  await expect(authenticatedControl).toBeVisible();
+  const session = await page.request.get("/api/auth/me");
+  expect(session.ok()).toBe(true);
+  expect((await session.json()).data.user.email).toBe(email);
 }
 test("clinic → student → university → modified copy → access revocation", async ({
   browser,

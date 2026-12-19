@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite --host 127.0.0.1 --port 5173 --strictPort",
+    "dev": "vite --host localhost --port 5173 --strictPort",
     "build": "tsc -b && vite build",
     "typecheck": "tsc -b",
     "test": "vitest run",
@@ -29,5 +29,8 @@
     "@testing-library/user-event": "^14.6.0",
     "jsdom": "^27.0.0",
     "@playwright/test": "^1.57.0"
+  },
+  "engines": {
+    "node": ">=22.13.0"
   }
 }

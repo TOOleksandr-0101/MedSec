@@ -32,7 +32,11 @@ try {
     await page.getByRole("button", { name: "Sign out" }).waitFor();
     const response = await page.request.get(`${origin}/api/auth/me`);
     const session = await response.json();
-    if (!response.ok() || session.data?.user?.role !== role)
+    if (
+      !response.ok() ||
+      session.data?.user?.role !== role ||
+      session.data?.user?.email !== `${role}@medsec.demo`
+    )
       throw new Error("Role check failed.");
     if (await page.locator('input[type="password"]').count())
       throw new Error("Authentication screen is still visible.");

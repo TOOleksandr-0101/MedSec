@@ -41,11 +41,18 @@ export async function request<T>(
   if (signal.aborted || epoch !== sessionEpoch)
     throw new DOMException("Outdated session response", "AbortError");
   if (response.status === 204) return undefined as T;
-  const payload = await response.json();
+  // Proxy outages can return HTML or an empty body. Never show parser errors.
+  const text = await response.text();
+  let payload;
+  try {
+    payload = JSON.parse(text);
+  } catch {
+    payload = undefined;
+  }
   if (signal.aborted || epoch !== sessionEpoch)
     throw new DOMException("Outdated session response", "AbortError");
   if (!response.ok) {
-    const error = payload.error;
+    const error = payload?.error;
     if (
       response.status === 401 &&
       path !== "/auth/login" &&
@@ -55,10 +62,19 @@ export async function request<T>(
     throw new ApiError(
       response.status,
       error?.code ?? "REQUEST_FAILED",
-      error?.message ?? "The request could not be completed.",
+      error?.message ??
+        (response.status >= 500
+          ? "The service is temporarily unavailable. Please try again later."
+          : "The request could not be completed. Please try again."),
       error?.requestId,
       error?.details,
     );
   }
+  if (!payload || typeof payload !== "object" || !("data" in payload))
+    throw new ApiError(
+      response.status,
+      "INVALID_RESPONSE",
+      "The service returned an unexpected response. Please try again later.",
+    );
   return payload.data as T;
 }

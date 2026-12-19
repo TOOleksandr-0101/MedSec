@@ -114,3 +114,29 @@ it("does not publish an aborted response even if a transport resolves late", asy
   resolve!(Response.json({ data: { credentials: [] } }));
   await expect(pending).rejects.toMatchObject({ name: "AbortError" });
 });
+
+it.each([[503, ""], [502, "<html>Bad gateway</html>"], [500, '{"error":']])(
+  "handles non-JSON HTTP %s without exposing parser details", async (status, body) => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(body, { status })));
+    await expect(request("/credentials")).rejects.toMatchObject({
+      status, code: "REQUEST_FAILED",
+      message: "The service is temporarily unavailable. Please try again later.",
+    });
+  },
+);
+it("expires an authenticated session even when a 401 body is empty", async () => {
+  const listener = vi.fn();
+  window.addEventListener("medsec:session-expired", listener);
+  try {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status: 401 })));
+    await expect(request("/grants")).rejects.toMatchObject({ status: 401 });
+    expect(listener).toHaveBeenCalledTimes(1);
+  } finally { window.removeEventListener("medsec:session-expired", listener); }
+});
+it.each(["", "not JSON", "null", "{}"])("rejects an invalid successful envelope: %s", async (body) => {
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(body, { status: 200 })));
+  await expect(request("/credentials")).rejects.toMatchObject({
+    status: 200, code: "INVALID_RESPONSE",
+    message: "The service returned an unexpected response. Please try again later.",
+  });
+});

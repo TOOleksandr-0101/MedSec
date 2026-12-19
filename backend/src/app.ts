@@ -5,6 +5,7 @@ import helmet from "helmet";
 import { errorHandler, notFoundHandler } from "./middleware/errors.js";
 import { noStore, requestId, requireAllowedOrigin, requireJsonBody } from "./middleware/security.js";
 import { authRoutes } from "./routes/auth.js";
+import { credentialRoutes } from "./routes/credentials.js";
 import { miscRoutes } from "./routes/misc.js";
 import type { AppDeps } from "./types.js";
 
@@ -37,6 +38,7 @@ export function createApp(deps: AppDeps): express.Express {
   api.use(cookieParser());
 
   api.use("/auth", authRoutes(deps));
+  api.use("/credentials", credentialRoutes(deps));
   api.use(miscRoutes(deps));
 
   app.use("/api", api);

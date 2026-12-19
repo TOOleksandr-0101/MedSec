@@ -4,7 +4,7 @@ React and TypeScript workspace for issuing, sharing and verifying synthetic medi
 
 ## Run locally
 
-Requires Node.js 22.13 or later and npm. First start the backend using `backend/README.md` on the backend branch. Set its allowed browser origin to `http://localhost:5173`.
+Requires Node.js 22.13 or later and npm (aligned with backend engines). Final frontend QA used Node 24.14.1 for clean install, typecheck, build and tests, and Node 26.15.1 for the complete test suite. The declared minimum Node 22.13 has not been run here. First start the backend using `backend/README.md` on the backend branch. Set its allowed browser origin to `http://localhost:5173`.
 
 ```bash
 cd frontend
@@ -24,7 +24,7 @@ npm run build
 
 ## Integration base
 
-The frontend branch starts from main. At final QA, main still contained the original scaffold and backend PR #1 was separate. Final integration uses approved `origin/feature/api` commit `9c5bd7abe2865e926dacb28d7869a5f93fbf2e12` and API v0.4.1, in a separate local checkout. The earlier baseline was `d462dc2` with API v0.4. The frontend PR only changes `frontend/`. The team must land the backend through its own review process before running the combined main branch.
+The frontend branch starts from main. At final QA, main still contained the original scaffold and backend PR #1 was separate. Final integration uses Phase B1 `origin/feature/api` commit `2f2949aab01fe75e07faf158e6f47c59bde25a15` and API v0.4.1, in a separate local checkout. The earlier baseline was `d462dc2` with API v0.4. The frontend PR only changes `frontend/`. The team must land the backend through its own review process before running the combined main branch.
 
 The implementation follows approved API contract v0.4.1 and was checked against backend routes and schemas. Actual unregistered anchors return `confirmations: null`, which the frontend supports. Health exposes reachability, mode and network, not synchronization progress. Verification history deliberately returns `verifiedClaims: null`. No endpoints or request fields have been added. v0.4.1 changes timeout and evidence semantics without changing API shapes. Anchor submission can take 60 seconds. The UI permits 75 seconds and treats an interrupted or failed server response conservatively as an unresolved outcome.
 
@@ -79,17 +79,17 @@ npm test
 npm run test:e2e
 ```
 
-The DOM integration test drives React through all roles and uses real backend responses with the simulator. Playwright tests exercise Chrome desktop and mobile against http://localhost:5173. Chrome must be installed. Tests create synthetic credentials and grants, so use an isolated demo database. Without MEDSEC_TEST_PASSWORD, integration and browser workflow tests are skipped.
+The DOM integration test drives React through all roles and uses real backend responses with the simulator. Playwright tests exercise Chrome desktop and mobile against http://localhost:5173. Chrome must be installed. Tests create synthetic credentials and grants, so use an isolated demo database. Without MEDSEC_TEST_PASSWORD, integration and browser workflow tests are skipped. The privacy assertion reads the existing jsdom instance’s browser-window storage, since Vitest aliases global window and document.defaultView to Node globals on Node >= 25. It asserts that this window owns the rendered document and its localStorage remains empty; no experimental storage flags are required.
 
 ### Verification during final integration QA
 
 - Clean `npm ci`, TypeScript and production Vite build passed.
-- Frontend tests passed with `MEDSEC_TEST_PASSWORD` configured. See `INTEGRATION_READINESS.md` for exact passed, failed and skipped counts. The real-backend React workflow executed successfully and was not skipped.
-- Backend suite passed 109 tests, with 0 failed and 1 explicitly skipped real-Zcash test, on backend commit `9c5bd7abe2865e926dacb28d7869a5f93fbf2e12`.
+- Frontend tests: 41 passed, 0 failed, 0 skipped on both Node 24.14.1 and Node 26.15.1, with MEDSEC_TEST_PASSWORD configured. The real-backend React workflow executed successfully in both runs. No experimental Node flags were used.
+- Historical backend suite: 109 passed, 0 failed, 1 explicitly skipped real-Zcash test on `9c5bd7a`. Phase B1 `2f2949a` changes documentation and the local Origin example, not backend implementation or API shapes. This frontend review tested the live Phase B1 backend; it did not rerun the backend-owned suite.
 - React DOM integration completed issuance, simulated anchoring, selective sharing, backend verification, modified-copy failure, revocation and a 403 presentation fetch after revocation.
 - Interactive Chrome walkthrough confirmed issuance, private details, sharing, all seven checks, INDETERMINATE in simulation, DISCLOSURE_INTEGRITY failure for a changed claim, access revocation and audit history.
 - Desktop modal centering, muted text contrast and mobile navigation were reviewed. Mobile layout and dialogs were inspected at 390 × 844. No horizontal document overflow was observed. The browser console had no application errors during that walkthrough.
-- Standalone Playwright execution was blocked by the host sandbox aborting Chrome at launch. Browser tests are supplied but that runner has not completed on this host.
+- Standalone Playwright execution was blocked by the host sandbox aborting Chrome at launch. The latest run recorded 0 passed, 2 failed Chrome launches and 1 explicitly skipped real-testnet case. The backend reviewer previously passed the desktop workflow on a Chrome-capable host; the fixed mobile helper still needs a final browser rerun there.
 - Real Zcash testnet registration has not been tested because the inspected backend base contains only the development simulator and the blockchain team's implementation is separate.
 
 

@@ -17,6 +17,8 @@ cd frontend
 node scripts/demo-browser.mjs
 ```
 
+Use exactly `http://localhost:5173` for all sessions, matching the dev command, Vite config and default backend Origin allowlist. The launcher checks both role and account email through auth/me after login.
+
 The launcher creates three independent Playwright browser contexts, each with a 1920 × 1080 viewport. Each context has its own cookie jar. It signs in Clinic, Student and University, confirms each role through auth/me and leaves the three windows available until Enter is pressed in the terminal. It never prints passwords, cookies or user objects. It neither issues credentials nor broadcasts transactions. No video or trace is started by the launcher.
 
 Three normal tabs in a single profile share the same session cookie. For manual operation, use three genuinely separate browser profiles. Several incognito windows in one profile can also share a cookie jar. Confirm the workspace role in every window immediately before recording.

@@ -1,120 +1,74 @@
 # MedSec frontend integration readiness
 
-Date 2026-12-19, Astana time. Branch `feature/ui`. Pull request [#2](https://github.com/TOOleksandr-0101/MedSec/pull/2).
+Date: 2026-12-20, Astana time. Branch: `feature/ui`. PR: [#2](https://github.com/TOOleksandr-0101/MedSec/pull/2). No merge performed.
 
-## Revisions
+## Reviewed baseline
 
 | Item | Revision |
 | --- | --- |
-| Latest verified implementation commit | `56492560ddb4e480353f01dea5daa29080e72cb4` |
-| Backend tested | `9c5bd7abe2865e926dacb28d7869a5f93fbf2e12` on `origin/feature/api` |
-| Approved API | v0.4.1 |
-| Previous frontend review | `5d1fbf142596d775a05b4b310cbc70f3b055c421` |
-| Previous backend test baseline | `d462dc2` with API v0.4 |
+| Verified implementation | `de61a91844efa5ee414350059ae6b161f44eb566` |
+| Backend tested | `2f2949aab01fe75e07faf158e6f47c59bde25a15`, `origin/feature/api`, PR #1 |
+| Previous frontend baseline | `2c35aaf50eb66d306c3954af73a9e269ec67a90c` |
+| Previous backend baseline | `9c5bd7abe2865e926dacb28d7869a5f93fbf2e12` |
+| Approved API | v0.4.1, unchanged |
 
-This report is delivered in a documentation-only follow-up commit. The PR description records the full delivery SHA, including this report. `git rev-parse feature/ui` resolves the latest delivery revision.
+This documentation follows the implementation commit. The PR description records the complete delivery SHA; `git rev-parse feature/ui` resolves it. PR #1 and PR #2 were both open and unmerged when checked during this review. Clean merged-main acceptance still requires team approval and both merges.
 
-Main still contained the initial scaffold during this review. The backend was tested in a separate checkout. All frontend changes remain under `frontend/`. Backend files, blockchain files and the shared contract were left under their owners' control.
+Read backend INTEGRATION_READINESS.md, QA.md, TEAM_HANDOFF.md, shared docs/api.md, the frontend report and recording runbook, and PR #2's published review. Phase B1 changes root/backend documentation and backend/.env.example (both exact local loopback origins). It changes no routes, validation schemas, JSON envelopes or API contract. No backend, blockchain or shared-contract files were modified by this review.
 
-## Compatibility findings
+## Review findings
 
-v0.4.1 preserves the public API endpoint paths, JSON shapes, cookie authentication, role scopes, disclosure requirements and verification semantics from v0.4.
+| Finding | Resolution | Evidence |
+| --- | --- | --- |
+| M1: mobile authentication assertion | Wait for a visible Sign out or Open navigation control, then require successful auth/me and the expected account email. Full workflow and mobile assertions retained | Test helper inspected; browser execution blocked at Chrome launch, before helper execution |
+| M2: localhost consistency | Both npm dev command and Vite server host use localhost. Proxy target remains localhost:3001 | Vite prints localhost:5173; health 200 and three-role cookie authentication pass through proxy; foreign Origin rejected with 403 |
+| L1: Node 26 storage assertion | Read the existing Vitest jsdom instance's actual window storage, verify it owns the rendered document, and require localStorage.length=0 | Complete integration passes on Node 24 and 26 without experimental flags |
+| L2: Node engines | package.json and lockfile declare node >=22.13.0, aligned with backend >=22.13 | Node 24.14.1 and 26.15.1 tested; minimum 22.13 not run |
+| L3: non-JSON backend errors | Empty, malformed and HTML error bodies become friendly ApiError messages retaining HTTP status; valid backend errors retain code, message, requestId and details. Empty 401 still expires authenticated sessions; 204 remains supported | Eight new regressions plus existing envelope, session epoch and cancellation tests pass |
 
-The backend now allows a 60-second anchor submission timeout, separate from its five-second status-read timeout. A submission timeout can mean the transaction was broadcast although MedSec received no transaction ID. The UI now waits up to 75 seconds and records an unresolved operation marker before making the POST. There are no automatic submission retries. Request rejection, known failure, pending confirmation, confirmed registration, unavailable service and simulation remain distinct.
+On Node 26, merely spelling the assertion as window.localStorage is insufficient with this Vitest environment: window and document.defaultView are both aliased to the Node global. The assertion therefore uses jsdom.window from the existing environment, not a newly created empty window. The first two attempted aliases reproduced the reported failure; the final implementation passes both runtimes with the real backend workflow enabled. No --no-experimental-webstorage or --localstorage-file flag was used.
 
-The backend recommends idempotency by commitment, pending agreement with the blockchain team. The frontend does not assume it has been implemented. A MedSec `not_registered` read cannot prove that a timed-out transaction was never broadcast. Recovery therefore requires a service or wallet check by its owner before explicitly enabling another submission. Checking status or acknowledging that check never broadcasts a transaction.
+## Actual final validation
 
-A transaction ID or an explorer page alone does not prove a shielded memo commitment. Only the backend's complete verification pipeline determines authenticity. Simulated anchors remain labeled `SIMULATED — not on Zcash` and cannot yield a green VALID result.
+Synthetic demo password supplied locally through MEDSEC_TEST_PASSWORD. No password values, cookie values, medical values or service tokens appear in this report. Backend and existing simulator were running against the isolated local synthetic database. The simulator reports simulation, not Zcash.
 
-The backend's preliminary Phase A report still describes frontend as unpushed. That is a historical snapshot. PR #2 and `origin/feature/ui` are the current frontend delivery.
-
-## Commands and results
-
-Node.js v24.14.1 and npm 11.11.0 were used. The existing local synthetic seed password was supplied through `MEDSEC_TEST_PASSWORD` without including its value in source, logs or this report.
-
-| Layer | Command | Passed | Failed | Skipped | Result |
+| Check | Runtime | Passed | Failed | Skipped | Result |
 | --- | --- | --- | --- | --- | --- |
-| Frontend clean install | `npm ci` | n/a | n/a | n/a | Exit 0 |
-| Frontend typecheck | `npm run typecheck` | n/a | n/a | n/a | Exit 0 |
-| Frontend Vitest | `npm test` with MEDSEC_TEST_PASSWORD | 33 | 0 | 0 | Six files passed, including real-backend DOM integration |
-| Frontend build | `npm run build` | n/a | n/a | n/a | Exit 0 |
-| Backend clean install | `npm ci` | n/a | n/a | n/a | Exit 0 |
-| Backend typecheck | `npm run typecheck` | n/a | n/a | n/a | Exit 0 |
-| Backend Vitest | `npm test` | 109 | 0 | 1 | Real-Zcash test explicitly skipped |
-| Playwright runner | `npm run test:e2e` with MEDSEC_TEST_PASSWORD | 0 | 2 | 1 | Both failures occurred at Chrome launch before any workflow assertion. The opt-in testnet case was skipped |
+| npm ci | Node 24.14.1 / npm 11.11.0 | n/a | n/a | n/a | Exit 0, audit 0 vulnerabilities |
+| npm run typecheck | Node 24.14.1 | n/a | n/a | n/a | Exit 0 |
+| npm run build | Node 24.14.1 | n/a | n/a | n/a | Exit 0 |
+| npm test, live backend + simulator | Node 24.14.1 | 41 | 0 | 0 | Six test files, integration executed |
+| Full Vitest suite, live backend + simulator | Node 26.15.1 | 41 | 0 | 0 | Six test files, integration executed, no experimental flags |
+| Desktop Playwright | Node 24.14.1 / Chrome | 0 | 1 | 0 | Chrome launch SIGABRT; host reports EPERM during cleanup, no workflow assertion executed |
+| Mobile Playwright | Node 24.14.1 / Chrome | 0 | 1 | 0 | Same launch failure before mobile login |
+| Opt-in real-testnet Playwright | Node 24.14.1 | 0 | 0 | 1 | Explicitly skipped: no confirmed real-testnet credential/service |
+| Three-context launcher syntax | Node 24.14.1 | n/a | n/a | n/a | node --check scripts/demo-browser.mjs, exit 0 |
 
-The browser runner is BLOCKED on this host. Chrome exits with SIGABRT and the sandbox reports EPERM during cleanup. These two failed launches are reported separately from the passing DOM and backend suites. They have not been relabeled as passing or skipped workflows. Interactive browser QA used the available Chrome automation connection.
+Node 26 was obtained through npm exec --package=node@26 and reported v26.15.1. The command executed node node_modules/vitest/vitest.mjs run with MEDSEC_TEST_PASSWORD. Node 26 clean installation, typecheck and build were not separately rerun; the successful clean install/typecheck/build above used Node 24. The minimum declared Node version remains unverified here.
 
-The real-backend DOM test executed issuance, simulator registration and confirmation, selective consent, backend verification, modified-copy integrity failure, revocation and a subsequent HTTP 403 presentation fetch. It was included in the 33 passed tests and was not silently skipped.
+The current standalone browser result is **0 passed, 2 failed launches, 1 skipped**, not two passing scenarios. No browser security restriction was disabled to bypass this host failure. Coordination request: the backend reviewer should rerun npm run test:e2e on their Chrome-capable environment against this delivery, with the same live simulator stack and locally supplied synthetic password. No teammate rerun is claimed until its actual results are returned.
 
-Earlier failing assertions encountered while adding regression coverage were corrected and the final complete Vitest run passed. The remaining failed executions are the two browser-launch failures above.
+## Authentication and sensitive data
 
-## Security and privacy regression coverage
+Through the actual localhost:5173 Vite proxy, Clinic, Student and University each returned login 200, matching auth/me role, and logout 204. Cookies retained HttpOnly, SameSite=Strict and Path=/api. A foreign Origin remained rejected with HTTP 403. The proxy does not rewrite Origin or loosen backend checks.
 
-| Scenario | Verified behavior | Evidence |
-| --- | --- | --- |
-| Browser goes offline | Disclosed claims and live result are cleared immediately | Interactive Chrome offline emulation and lifecycle tests |
-| Backend unavailable or connection failure | Reconfirmation failure hides the presentation and reports unavailable access | Lifecycle tests with failed requests |
-| Hung reconfirmation | A 15-second freshness deadline clears disclosed information | Fake-timer regression test |
-| Recovery after connectivity failure | Session identity and active permission are checked before fetching the presentation again | Interactive Chrome recovery and lifecycle tests |
-| Verification-only network failure | The cleared presentation is fetched again after a successful authorization check | Regression test |
-| Access revoked during verification | Old generation results cannot restore the presentation or VALID state | Delayed-response regression and backend tests |
-| Grant expires while open | Presentation is cleared and access becomes denied | Fake-timer regression test |
-| Long consent duration | A 90-day deadline rearms at the 32-bit timeout limit instead of expiring early | 90-day timer regression test and browser creation of a 90-day grant |
-| Different browser-session user | Identity mismatch hides data and expires or replaces the old workspace | Session identity regression and periodic auth reconciliation |
-| Logout or navigation away | Requests are cancelled. Earlier-session responses are rejected by session epoch checks | API regression tests and integration logout |
-| Browser Back after logout | Login screen remains visible | Interactive Chrome |
-| Stale verification result | Cleared before another verification, on access loss, and after 30 seconds | Lifecycle tests |
-| University private notes | University code uses granted presentations and never requests the private medical endpoint | Real-backend DOM request assertions |
+The real-backend React integration executed issuance, simulator anchoring and confirmation, mandatory-claim disclosure, university verification, seven check rows, a modified-copy DISCLOSURE_INTEGRITY failure, grant revocation, presentation HTTP 403 after revocation, and logout. University requests never called the private-data endpoint. The synthetic holder name disappeared after logout and the actual browser-window localStorage remained empty.
 
-The UI stores medical values in React memory. localStorage remains unused. sessionStorage holds only UUID-based unresolved-registration markers. These markers preserve transaction-submission uncertainty across dialog reopens and page reloads. They contain no clinical information, passwords, tokens or keys.
+Existing regression tests also pass for session changes, aborted/late responses, failed authorization reconfirmation, offline access loss, a 15-second freshness bound, revoked or expired grants, stale verification results and 90-day timer rearming. These tests are included in the 41 results above. No clinical data is persisted by the frontend. sessionStorage remains limited to UUID-based ambiguous-registration markers.
 
-Access revocation cannot erase copies previously received by an institution. The sharing form explains that limit. Document authenticity and medical eligibility remain separate. A valid credential may contain fitForStudy=false.
+## Browser evidence and recording launcher
 
-## Blockchain readiness
+No current-commit browser workflow is claimed from this host because Chrome failed at launch. The backend PR #2 review previously executed desktop successfully against frontend 744a16f and backend 9c5bd7a. Its mobile case failed on the helper assertion; the reviewer reported a successful temporary one-line fix and reverted it. That historical evidence does not substitute for the requested final rerun.
 
-| Situation | Frontend behavior | Evidence |
-| --- | --- | --- |
-| Submission takes 60 seconds | Busy state stays active. Duplicate clicks are blocked. Transport timeout is 75 seconds | Fake-time hook test |
-| Submitted transaction | Polls the anchor approximately every five seconds | Real-backend DOM flow and existing monitoring |
-| Ambiguous timeout or connection loss | Further submission is disabled, including after remount. Status reads do not automatically broadcast | Regression tests |
-| No MedSec transaction after ambiguous timeout | Remains unresolved until wallet-owner check | Regression test |
-| Service confirms an existing transaction | Reconciles the known transaction and updates its status | Regression test |
-| Operator confirms no broadcast | Enables a later explicit POST. The recovery action itself sends nothing | Regression test |
-| Known failed anchor | Displays failure and permits an explicit submission when there is no unresolved outcome | Existing anchor state handling |
-| Confirmed real anchor | Shows provided network, confirmations, TXID and safe HTTPS explorer link | Component behavior. Real service acceptance remains pending |
-| Missing service | Health reports disconnected. Registration errors remain actionable and conservative | Network component tests and backend failure tests |
-| Simulation | Explicit simulation label, no explorer link, INDETERMINATE result | Component, real-backend DOM and interactive Chrome tests |
+Earlier interactive browser QA reviewed 1920x1080 recording clarity, seven check rows, selective disclosure, tamper rejection, offline data clearing and mobile 390x844 navigation/dialog overflow. Those are historical design checks; this review makes no layout or styling changes and does not describe them as new browser runs.
 
-## Browser and visual evidence
+The recording launcher uses exactly http://localhost:5173 and three independent browser contexts at 1920x1080. Each authenticates before recording and now checks both expected role and email through auth/me. Its desktop Sign out assertion remains appropriate at that viewport. It prints no passwords, cookies or user objects and never broadcasts. Launcher source and syntax were reviewed; successfully opening all three windows on this host remains blocked by the documented Chrome limitation. Exact clicks and separate simulator/testnet procedures remain in demo/RECORDING_RUNBOOK.md.
 
-Interactive Chrome QA ran against the updated backend and simulator at localhost:5173.
+## Blockchain and remaining dependencies
 
-- Reviewed the two-column disclosure preview and mandatory checked fields. Created a 90-day synthetic grant.
-- Reviewed a real backend presentation containing exactly the two authorized claims.
-- Rendered all seven checks. Simulation returned INDETERMINATE with BLOCKCHAIN_ANCHOR=SIMULATED.
-- Tested a modified local copy. The backend returned INVALID and DISCLOSURE_INTEGRITY=FAIL.
-- Emulated offline networking while a presentation and result were open. Both were hidden. Restoring the connection fetched the presentation again after checks, without restoring the old verification result.
-- Signed out and navigated Back. The login screen remained visible.
-- Checked desktop modal positioning at a 1512 × 827 viewport. The 720-pixel dialog was centered at x=396, y≈171.
-- Checked mobile dialogs, history and navigation at 390 × 844. Document scroll width equaled 390. The dialog's scroll and client widths both equaled 354, with no horizontal overflow.
-- Darkened muted text for readability and restored native modal centering after the CSS reset.
-- After the clean final reload, the captured browser error/warning log was empty.
-
-Vite file watching initially served a cached stylesheet in this sandbox. Restarting the task-owned server and enabling local polling loaded the current source. The centered desktop and mobile measurements above were taken after that restart. This is recorded so an earlier cached view is not treated as evidence of the final CSS.
-
-## Opt-in real-testnet browser acceptance
-
-`test/e2e/real-testnet.spec.ts` is separate from the simulator workflow. It is skipped unless `MEDSEC_REAL_TESTNET=1`, `MEDSEC_TEST_PASSWORD` and `MEDSEC_REAL_CREDENTIAL_ID` are supplied.
-
-It uses an already confirmed synthetic credential belonging to the demo student and clinic. It reads the anchor, requires confirmed/testnet/zcash-testnet and at least one confirmation, shares the credential through the existing consent flow, and requires VALID and BLOCKCHAIN_ANCHOR=PASS in the university UI. It asserts that no anchor POST was requested. No real transaction was broadcast during this frontend QA.
-
-The wallet owner must independently authorize the original registration. This scenario has been prepared but not executed against real Zcash.
-
-## Remaining issues and dependencies
-
-1. Standalone Playwright requires a host that permits launching Chrome. Its two simulator scenarios still need a successful runner execution there.
-2. Real testnet acceptance requires the blockchain team's approved service, a wallet-owner-authorized and confirmed synthetic credential, and correct memo read-back. Real latency and real VALID remain unverified here.
-3. Idempotent submission remains a proposal pending blockchain-team agreement. UI recovery relies on the wallet owner's operational check when no transaction ID was received.
-4. Backend, frontend and blockchain PRs require team review before merging. Main remains a separate integration responsibility.
-5. The prototype retains the backend's documented trust assumptions and synthetic-only scope. The changes do not certify production security or regulatory compliance.
+- No blockchain behavior or shared API was changed. Registration timeout remains 75 seconds, above the backend's 60 seconds. Ambiguous outcomes are never automatically retried. Pending, failed, confirmed, disconnected and simulation states remain distinct.
+- The simulator remains explicitly labeled **SIMULATED — not on Zcash**, has no explorer link, and produces INDETERMINATE rather than VALID. Its in-memory state requires fresh credentials after a simulator restart.
+- The separate opt-in real-testnet browser scenario uses an already confirmed synthetic credential, requires confirmed/testnet/zcash-testnet, seven checks, BLOCKCHAIN_ANCHOR=PASS and VALID, and asserts no anchor POST. It was not executed against real Zcash in this review. No real transaction was broadcast.
+- Genuine acceptance still needs the blockchain team's approved service, correct memo read-back, an owner-authorized confirmed synthetic credential and a Chrome-capable host.
+- The ambiguous-submission guard remains per tab (review L4). Durable idempotency belongs to the blockchain service and remains a team dependency; no frontend workaround claims cross-tab protection.
+- Team approval and merging remain pending. A reliable simulator demo is supported by the real-backend tests; final desktop/mobile runner acceptance and real-testnet acceptance remain separate open items.

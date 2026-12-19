@@ -66,8 +66,21 @@ export interface BlockchainClient {
   getAnchor(txid: string): Promise<AnchorStatusResult>;
 }
 
-export function createHttpBlockchainClient(opts: { url?: string; token?: string; timeoutMs: number }): BlockchainClient {
-  async function call<T>(method: "GET" | "POST", path: string, schema: z.ZodType<T>, body?: unknown): Promise<T> {
+export function createHttpBlockchainClient(opts: {
+  url?: string;
+  token?: string;
+  /** Status reads. */
+  timeoutMs: number;
+  /** Anchor submission (defaults to timeoutMs). */
+  anchorTimeoutMs?: number;
+}): BlockchainClient {
+  async function call<T>(
+    method: "GET" | "POST",
+    path: string,
+    schema: z.ZodType<T>,
+    body?: unknown,
+    timeoutMs = opts.timeoutMs,
+  ): Promise<T> {
     if (!opts.url) throw new BlockchainUnavailableError("BLOCKCHAIN_SERVICE_URL is not configured");
     let res: Response;
     try {
@@ -79,7 +92,7 @@ export function createHttpBlockchainClient(opts: { url?: string; token?: string;
           ...(opts.token ? { "X-Service-Token": opts.token } : {}),
         },
         body: body !== undefined ? JSON.stringify(body) : undefined,
-        signal: AbortSignal.timeout(opts.timeoutMs),
+        signal: AbortSignal.timeout(timeoutMs),
       });
     } catch (err) {
       const reason = err instanceof Error && err.name === "TimeoutError" ? "timeout" : "connection failed";
@@ -106,7 +119,8 @@ export function createHttpBlockchainClient(opts: { url?: string; token?: string;
 
   return {
     health: () => call("GET", "/health", healthSchema),
-    anchor: (commitment) => call("POST", "/anchors", submitSchema, { commitment }),
+    anchor: (commitment) =>
+      call("POST", "/anchors", submitSchema, { commitment }, opts.anchorTimeoutMs ?? opts.timeoutMs),
     getAnchor: (txid) => {
       if (!HEX64.test(txid)) return Promise.reject(new BlockchainServiceError("invalid txid"));
       return call("GET", `/anchors/${txid}`, statusSchema);

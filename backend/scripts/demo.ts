@@ -15,6 +15,15 @@ const envFile = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..",
 if (existsSync(envFile)) process.loadEnvFile(envFile);
 
 const BASE = process.env.DEMO_API_URL ?? "http://localhost:3001/api";
+/** Bounded confirmation polling (testnet block target ≈ 75 s, but real intervals vary widely). */
+const CONFIRM_TIMEOUT_S = Number(process.env.DEMO_CONFIRM_TIMEOUT_S ?? 600);
+const POLL_INTERVAL_S = Number(process.env.DEMO_POLL_INTERVAL_S ?? 10);
+/**
+ * Optional: a credential issued and anchored EARLIER (e.g. before recording). Steps 1–2 still run
+ * live on a new credential; steps 3–7 use this one so the video does not depend on block timing.
+ * The script states clearly that this credential's transaction was not broadcast during this run.
+ */
+const REUSE_CREDENTIAL_ID = process.env.DEMO_CREDENTIAL_ID;
 const ORIGIN = (process.env.ALLOWED_ORIGINS ?? "http://localhost:5173").split(",")[0]!.trim();
 const PASSWORD = process.env.SEED_DEMO_PASSWORD;
 if (!PASSWORD) throw new Error("SEED_DEMO_PASSWORD not set in backend/.env");
@@ -93,33 +102,71 @@ async function main() {
   console.log(`  credential ${cred.id}\n  Ed25519 keyId ${cred.signature.keyId}\n  commitment   ${cred.commitment}`);
 
   step(2, "Register the credential commitment on the blockchain service");
+  const t0 = Date.now();
   const anchor = await clinic.call("POST", `/credentials/${cred.id}/anchor`);
+  const submitMs = Date.now() - t0;
   if (anchor.status !== 202) {
-    console.log(`  anchoring failed: ${anchor.json.error.code} — continuing (verification will not be VALID)`);
+    // Never retried automatically: after a timeout the transaction may already have been broadcast.
+    console.log(`  anchoring failed after ${submitMs} ms: HTTP ${anchor.status} ${anchor.json.error.code} — ${anchor.json.error.message}`);
+    console.log("  Not retrying automatically. Verification of this credential cannot be VALID.");
   } else {
     let bc = anchor.json.data.blockchain;
-    console.log(`  submitted: txid ${bc.txid} (mode ${bc.mode}, network ${bc.network})`);
-    for (let i = 0; i < 40 && bc.status === "submitted"; i++) {
-      await sleep(3000);
+    console.log(`  submitted in ${submitMs} ms (measured): txid ${bc.txid} (mode ${bc.mode}, network ${bc.network})`);
+    const deadline = Date.now() + CONFIRM_TIMEOUT_S * 1000;
+    while (bc.status === "submitted" && Date.now() < deadline) {
+      await sleep(POLL_INTERVAL_S * 1000);
       const r = await clinic.call("GET", `/credentials/${cred.id}/anchor`);
-      if (r.status !== 200) break;
+      if (r.status !== 200) {
+        console.log(`  status check failed: HTTP ${r.status} ${r.json.error.code} — will retry until the deadline`);
+        continue;
+      }
       bc = r.json.data.blockchain;
-      process.stdout.write(`  status: ${bc.status}, confirmations: ${bc.confirmations ?? 0}\r`);
+      const elapsed = Math.round((Date.now() - t0) / 1000);
+      console.log(`  [${elapsed}s] status: ${bc.status}, confirmations: ${bc.confirmations ?? 0}`);
     }
-    console.log(`\n  anchor status: ${bc.status}${bc.explorerUrl ? `  ${bc.explorerUrl}` : ""}`);
+    if (bc.status === "submitted") {
+      console.log(`  NOT confirmed within ${CONFIRM_TIMEOUT_S} s. Verification will be INDETERMINATE until it is.`);
+    } else {
+      console.log(`  anchor status: ${bc.status} after ${Math.round((Date.now() - t0) / 1000)} s${bc.explorerUrl ? `  ${bc.explorerUrl}` : ""}`);
+    }
+  }
+
+  // Credential used for steps 3–7.
+  let demoCred = cred;
+  if (REUSE_CREDENTIAL_ID) {
+    const r = await clinic.call("GET", `/credentials/${REUSE_CREDENTIAL_ID}/anchor`);
+    if (r.status !== 200) throw new Error(`DEMO_CREDENTIAL_ID not accessible: HTTP ${r.status}`);
+    const bc = r.json.data.blockchain;
+    demoCred = (await clinic.call("GET", `/credentials/${REUSE_CREDENTIAL_ID}`)).json.data.credential;
+    console.log("\n  ── Steps 3–7 use a PREVIOUSLY anchored credential ──");
+    console.log(`  credential ${demoCred.id}, issued ${demoCred.issuedAt}`);
+    console.log(`  anchor txid ${bc.txid} requested ${bc.requestedAt} — NOT broadcast during this run`);
+    console.log(`  current anchor status: ${bc.status}, confirmations ${bc.confirmations ?? 0}, mode ${bc.mode}`);
   }
 
   step(3, "Student grants access to Demo Technical University (holderName + fitForStudy only)");
   const unis = (await student.call("GET", "/organizations?type=university")).json.data.organizations;
   const target = unis.find((o: Json) => o.name === "Demo Technical University");
-  const grant = (
-    await student.call("POST", "/grants", {
-      credentialId: cred.id,
-      universityId: target.id,
-      disclosedClaims: ["holderName", "fitForStudy"],
-      durationDays: 7,
-    })
-  ).json.data.grant;
+  const grantBody = {
+    credentialId: demoCred.id,
+    universityId: target.id,
+    disclosedClaims: ["holderName", "fitForStudy"],
+    durationDays: 7,
+  };
+  let g = await student.call("POST", "/grants", grantBody);
+  if (g.status === 409) {
+    // Left over from an interrupted earlier run: revoke the stale grant explicitly, then grant again.
+    const stale = (await student.call("GET", "/grants?status=active")).json.data.grants.find(
+      (x: Json) => x.credentialId === demoCred.id && x.university.id === target.id,
+    );
+    if (stale) {
+      console.log(`  revoking stale active grant ${stale.id} from an earlier run`);
+      await student.call("POST", `/grants/${stale.id}/revoke`);
+      g = await student.call("POST", "/grants", grantBody);
+    }
+  }
+  if (g.status !== 201) throw new Error(`grant failed: HTTP ${g.status} ${JSON.stringify(g.json.error)}`);
+  const grant = g.json.data.grant;
   console.log(`  grant ${grant.id} → ${grant.university.name}, until ${grant.expiresAt}`);
 
   step(4, "University fetches the presentation and verifies it");
@@ -132,13 +179,21 @@ async function main() {
   console.log(`  disclosed claims in presentation: ${presentation.disclosures.map((d: Json) => d.name).join(", ")}`);
   const leak = JSON.stringify(presentation);
   console.log(`  contains diagnosis/notes/dateOfBirth? ${/J45|asthma|2007-03-14|Physician/.test(leak) ? "YES ❌" : "no ✅"}`);
-  const priv = await uni.call("GET", `/credentials/${cred.id}/private`);
+  const priv = await uni.call("GET", `/credentials/${demoCred.id}/private`);
   console.log(`  university requests private data → HTTP ${priv.status} ${priv.json.error.code}`);
 
   step(6, "Altered credential is rejected (fitForStudy: true → false)");
   const tampered = structuredClone(presentation);
   tampered.disclosures.find((d: Json) => d.name === "fitForStudy").value = false;
   show((await uni.call("POST", "/verifications", { presentation: tampered })).json.data.verification);
+
+  console.log("\n  Unauthorized university (Other Demo University) tries the same grant:");
+  const other = new Client("university2");
+  await other.login("university2@medsec.demo");
+  const op = await other.call("GET", `/grants/${grant.id}/presentation`);
+  console.log(`  fetch presentation → HTTP ${op.status} ${op.json.error.code}`);
+  const ov = (await other.call("POST", "/verifications", { presentation })).json.data.verification;
+  console.log(`  verify copied presentation → ${ov.result} (${ov.checks[0].name}: ${ov.checks[0].status})`);
 
   step(7, "Student revokes access");
   await student.call("POST", `/grants/${grant.id}/revoke`);

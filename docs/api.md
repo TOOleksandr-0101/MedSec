@@ -1,6 +1,6 @@
 # MedSec — Shared API Contract
 
-**Status:** v0.4 — approved by the team on 2026-12-19. Implementation in progress on `feature/api`.
+**Status:** v0.4.1 (non-breaking clarifications to v0.4) — approved by the team on 2026-12-19. Implementation in progress on `feature/api`.
 **Owner:** `feature/api` (backend). Changes to sections 5 (blockchain service) and 3 (crypto formats) must be agreed with `feature/zcash`; changes to request/response shapes must be agreed with `feature/ui`.
 
 > All data used by MedSec is **synthetic**. MedSec is a hackathon prototype. It is not production-ready and makes no claim of regulatory compliance (HIPAA, GDPR, Kazakhstan personal-data law, etc.).
@@ -743,7 +743,8 @@ The blockchain module runs as a separate local HTTP service. It may be written i
 
 - **Base URL:** env `BLOCKCHAIN_SERVICE_URL` (default `http://localhost:4000`). If unset → every blockchain check is `UNAVAILABLE`.
 - **Auth:** header `X-Service-Token: <BLOCKCHAIN_SERVICE_TOKEN>` (shared secret from env on both sides).
-- **Timeout:** backend aborts after 5 s → `UNAVAILABLE`.
+- **Timeouts:** status reads (`GET /health`, `GET /anchors/:txid`) abort after `BLOCKCHAIN_TIMEOUT_MS` (default 5 s) → `UNAVAILABLE`. `POST /anchors` aborts after `BLOCKCHAIN_ANCHOR_TIMEOUT_MS` (default 60 s), because building and broadcasting a shielded transaction can be slow.
+- **Ambiguous submission timeout:** if `POST /anchors` times out, the transaction may or may not have been broadcast. The backend records nothing, answers `503 BLOCKCHAIN_UNAVAILABLE` with a message saying so, and **never retries automatically**.
 - **Mode honesty:** every response carries `mode`. A simulated implementation **must** return `"simulation"`; the backend and UI display it and README must say so. The backend stores the `mode` returned by `POST /anchors` with the anchor record and treats `simulation` as `SIMULATED`, never as `PASS` (§2.8, §4.7). The backend cannot cryptographically prove that the service really talks to Zcash; this trust assumption is documented (see §6).
 
 ### 5.1 `GET /health`
@@ -774,6 +775,8 @@ The service writes memo `MEDSEC1:<commitment>` (§3.7) into a Zcash transaction 
 }
 ```
 
+**Idempotency (RECOMMENDED, proposed in v0.4.1 — pending `feature/zcash` agreement):** a repeated `POST /anchors` with a commitment that was already broadcast should return the original `txid` (`202`) instead of broadcasting a new transaction. This makes a retry after an ambiguous timeout safe. The service should return right after broadcast, without waiting for confirmation.
+
 Errors: `400 { "error": { "code": "INVALID_COMMITMENT", "message": "..." } }`, `503 { "error": { "code": "WALLET_UNAVAILABLE" | "INSUFFICIENT_FUNDS" | "NODE_UNAVAILABLE", "message": "..." } }`.
 
 ### 5.3 `GET /anchors/:txid`
@@ -798,6 +801,7 @@ Errors: `400 { "error": { "code": "INVALID_COMMITMENT", "message": "..." } }`, `
 - `commitment`: parsed from the memo if it matches `^MEDSEC1:[0-9a-f]{64}$`, else `null`.
 - The **backend** compares `commitment` with its stored value; the service does not decide validity.
 - `txid` in the response must equal the requested txid; otherwise the backend treats the answer as `FAIL` (`TXID_MISMATCH`).
+- **Evidence model:** a txid alone, or a transaction visible in an explorer, is not evidence that the expected commitment was registered. An explorer shows that a transaction exists, but not the content of a shielded memo. `PASS` requires: real mode, ≥ 1 confirmation, the commitment parsed from the memo by the service equal to SHA-256(presented payload) and to the stored commitment, the same txid, and an unchanged mode.
 
 ### 5.4 Questions for `feature/zcash`
 
@@ -866,3 +870,4 @@ The demo password is set by `SEED_DEMO_PASSWORD` in the local `.env` (see `backe
 | 0.2 | 2026-12-19 | Team approval. Added: exact canonical JSON rules + test vector (§3.1), trusted issuer key registry (§3.8), mandatory-claim disclosure policy and `DISCLOSURE_POLICY` check (§2.3, §4.7), `SIMULATED` check status — simulation can never be `VALID` (§2.5, §2.8), Origin validation and hardened session cookie (§1.3), consent/revocation semantics and non-erasure of disclosed data (§6) |
 | 0.3 | 2026-12-19 | Clarified: verification history never contains claim values (§4.7); presentations are served for revoked/expired credentials so verification can report the reason (§4.6). No breaking changes. |
 | 0.4 | 2026-12-19 | Security review: revocation during in-flight verification is observed (§4.7 ordering guarantee); concurrent anchor requests → 409 (§4.4); clinic audit scope narrowed to its own staff's actions (§4.9); txid binding (§5.3); 400 vs INVALID distinction for presentations (§4.7); 415 for bad charset/encoding; revoke response shapes spelled out. |
+| 0.4.1 | 2026-12-19 | Non-breaking: separate anchor-submit timeout (60 s) and ambiguous-timeout semantics (§5); recommended idempotent `POST /anchors` (pending feature/zcash agreement); evidence model for blockchain checks (§5.3). No request/response shape changes. |

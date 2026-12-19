@@ -24,7 +24,10 @@ const envSchema = z.object({
     .transform((v) => v.split(",").map((s) => s.trim()).filter(Boolean)),
   BLOCKCHAIN_SERVICE_URL: z.url().optional().or(z.literal("").transform(() => undefined)),
   BLOCKCHAIN_SERVICE_TOKEN: z.string().optional(),
+  /** Timeout for status reads (GET /health, GET /anchors/:txid). */
   BLOCKCHAIN_TIMEOUT_MS: z.coerce.number().int().min(100).max(60000).default(5000),
+  /** Timeout for POST /anchors: building + broadcasting a shielded Zcash transaction can be slow. */
+  BLOCKCHAIN_ANCHOR_TIMEOUT_MS: z.coerce.number().int().min(1000).max(300000).default(60000),
   SEED_DEMO_PASSWORD: z.string().min(12).optional(),
 });
 
@@ -37,7 +40,7 @@ export interface AppConfig {
   issuerKeysDir: string;
   dataEncryptionKey: Buffer;
   allowedOrigins: string[];
-  blockchain: { url?: string; token?: string; timeoutMs: number };
+  blockchain: { url?: string; token?: string; timeoutMs: number; anchorTimeoutMs: number };
   seedDemoPassword?: string;
 }
 
@@ -63,7 +66,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     issuerKeysDir: path.resolve(BACKEND_ROOT, e.ISSUER_KEYS_DIR),
     dataEncryptionKey: Buffer.from(e.DATA_ENCRYPTION_KEY, "base64"),
     allowedOrigins: e.ALLOWED_ORIGINS,
-    blockchain: { url: e.BLOCKCHAIN_SERVICE_URL, token: e.BLOCKCHAIN_SERVICE_TOKEN, timeoutMs: e.BLOCKCHAIN_TIMEOUT_MS },
+    blockchain: {
+      url: e.BLOCKCHAIN_SERVICE_URL,
+      token: e.BLOCKCHAIN_SERVICE_TOKEN,
+      timeoutMs: e.BLOCKCHAIN_TIMEOUT_MS,
+      anchorTimeoutMs: e.BLOCKCHAIN_ANCHOR_TIMEOUT_MS,
+    },
     seedDemoPassword: e.SEED_DEMO_PASSWORD,
   };
 }

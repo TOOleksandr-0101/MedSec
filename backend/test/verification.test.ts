@@ -107,6 +107,23 @@ describe("tampered credential", () => {
     expect(status(v, "BLOCKCHAIN_ANCHOR")).toBe("FAIL");
   });
 
+  it("rejects an incorrect disclosure salt (DISCLOSURE_INTEGRITY)", async () => {
+    const { p } = await setup();
+    p.disclosures.find((d: { name: string }) => d.name === "fitForStudy").salt = "AAAAAAAAAAAAAAAAAAAAAA";
+    const v = await verify(p);
+    expect(status(v, "DISCLOSURE_INTEGRITY")).toBe("FAIL");
+    expect(v.result).toBe("INVALID");
+  });
+
+  it("rejects a modified signature (one character changed)", async () => {
+    const { p } = await setup();
+    const sig: string = p.credential.signature.value;
+    p.credential.signature.value = (sig[0] === "A" ? "B" : "A") + sig.slice(1);
+    const v = await verify(p);
+    expect(status(v, "ISSUER_SIGNATURE")).toBe("FAIL");
+    expect(v.result).toBe("INVALID");
+  });
+
   it("rejects a forged credential signed with a key outside the registry", async () => {
     const { p } = await setup();
     const attacker = generateIssuerKeyPair();

@@ -139,10 +139,10 @@ const anchorsInFlight = new Set<string>();
 
 function toAppError(err: unknown): AppError {
   if (err instanceof BlockchainUnavailableError) {
-    return new AppError("BLOCKCHAIN_UNAVAILABLE", "Blockchain service is unavailable. Nothing was recorded.");
+    return new AppError("BLOCKCHAIN_UNAVAILABLE", "Blockchain service is unavailable. Nothing was recorded by MedSec.");
   }
   if (err instanceof BlockchainServiceError) {
-    return new AppError("BLOCKCHAIN_ERROR", "Blockchain service returned an error. Nothing was recorded.");
+    return new AppError("BLOCKCHAIN_ERROR", "Blockchain service returned an error. Nothing was recorded by MedSec.");
   }
   return err instanceof AppError ? err : new AppError("INTERNAL_ERROR", "An unexpected error occurred.");
 }
@@ -180,6 +180,15 @@ async function submitAnchor(deps: AppDeps, user: AuthUser, cred: CredentialRow) 
     submitted = await blockchain.anchor(cred.commitment); // ONLY the commitment is sent
   } catch (err) {
     audit(db, clock, { ...auditBase, outcome: "FAILURE" });
+    if (err instanceof BlockchainUnavailableError && err.reason === "timeout") {
+      // Ambiguous outcome: the service may have broadcast the transaction before the timeout.
+      // MedSec records nothing and never retries automatically; the operator must check first.
+      throw new AppError(
+        "BLOCKCHAIN_UNAVAILABLE",
+        "Blockchain service did not answer in time. The transaction may still have been broadcast — " +
+          "check the blockchain service before retrying.",
+      );
+    }
     throw toAppError(err);
   }
 

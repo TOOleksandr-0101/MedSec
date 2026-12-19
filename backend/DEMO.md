@@ -16,6 +16,21 @@ Exact commands to start the backend and walk through the seven-step demo, using 
 
 The backend **never** reports `VALID` for a simulated, unconfirmed, or unreachable anchor. For the final video, use the real Zcash service.
 
+### Demo script options
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `DEMO_API_URL` | `http://localhost:3001/api` | backend to drive |
+| `DEMO_CONFIRM_TIMEOUT_S` | `600` | bounded wait for the anchor to confirm |
+| `DEMO_POLL_INTERVAL_S` | `10` | status polling interval |
+| `DEMO_CREDENTIAL_ID` | — | run steps 3–7 on a credential anchored **earlier** (steps 1–2 still run live on a new one); the script prints that this credential's transaction was **not** broadcast during the run |
+
+### Honest strategy for slow testnet confirmations
+
+1. Before recording, run `npm run demo` once against the real service and wait until step 2 shows `confirmed`. Note the credential ID it prints.
+2. When recording, run `DEMO_CREDENTIAL_ID=<that id> npm run demo`. The live issuance and broadcast are shown (status `submitted` / pending), and verification uses the earlier, confirmed credential. Say so in the narration: *"this credential was anchored earlier today; the new one is still waiting for a block."*
+3. Never present the earlier transaction as broadcast live, and never edit outputs.
+
 ---
 
 ## 1. Start
@@ -231,7 +246,22 @@ curl -s -b /tmp/clinic.jar -X POST "$API/credentials/$CRED/revoke" -H "$O" -H "$
 | 2:15–2:35 | Change `fitForStudy` → `INVALID` |
 | 2:35–3:00 | Student revokes → 403 + `INVALID`; access history |
 
-## 5. Reset
+## 5. Recovery steps for common demo failures
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| `ORIGIN_NOT_ALLOWED` | POST without an allowed `Origin` (curl) or the frontend runs on another port | add `-H "Origin: http://localhost:5173"`; or add the UI origin to `ALLOWED_ORIGINS` and restart |
+| Login works, then every call returns `401` | cookie not stored: `NODE_ENV=production` on plain HTTP (Secure cookie), cookie path mismatch, or a direct cross-origin call without `credentials: "include"` | use `NODE_ENV=development` locally; call through the Vite proxy `/api` |
+| `401` after a break | idle session expired (60 min) | log in again |
+| Health shows `reachable: false` | blockchain service not running, wrong URL or port | start it; check `BLOCKCHAIN_SERVICE_URL` |
+| Anchor `502 BLOCKCHAIN_ERROR` | wrong `BLOCKCHAIN_SERVICE_TOKEN` or a contract-violating response | use the same token on both sides; check the service against `docs/api.md` §5 |
+| Anchor `503 … may still have been broadcast` | submission timeout (ambiguous) | **do not retry blindly**: check the wallet/service for `MEDSEC1:<commitment>` first |
+| Step 4 `INDETERMINATE` | anchor not confirmed yet, service down, or simulator | wait and re-verify; or use `DEMO_CREDENTIAL_ID` (above) |
+| Anchor status `failed` | memo commitment mismatch, tx not found after 10 min, or a mode change | inspect the service logs; re-anchor (allowed after `failed`) |
+| Grant `409` | an active grant already exists (interrupted run) | the demo script revokes it automatically; manually: `POST /api/grants/:id/revoke` |
+| Simulator restarted → anchors `failed` | the simulator stores transactions in memory only | re-anchor, or `npm run db:init` |
+
+## 6. Reset
 
 ```bash
 npm run db:init     # wipes the local DB and re-seeds (issuer key files are kept)

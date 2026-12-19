@@ -41,6 +41,7 @@ npm run demo             # runs the 7 demo steps against the running backend
 | `npm run demo` | Seven-step demo through the HTTP API (needs a running backend) |
 | `npm run typecheck` | TypeScript type check |
 | `npm test` | Vitest test suite |
+| `npm run test:zcash` | Real Zcash testnet e2e acceptance test (needs the `feature/zcash` service) |
 
 ### Demo accounts (synthetic)
 
@@ -158,7 +159,7 @@ access_grants 1─* verifications
 | Commitment | `SHA-256(canonical(payload))`; payload contains 32-byte random nonce |
 | Encryption | AES-256-GCM, random 96-bit IV per record, AAD = credential ID (no ciphertext swapping) |
 | Private-data integrity | salted digest of private data inside the signed payload; checked after decryption |
-| Blockchain honesty | unavailable/unconfirmed → `UNAVAILABLE`; simulation → `SIMULATED`; neither can produce `VALID` |
+| Blockchain honesty | unavailable/unconfirmed → `UNAVAILABLE`; simulation → `SIMULATED`; neither can produce `VALID`. Separate anchor-submit timeout (60 s); ambiguous timeouts are reported as such and never retried automatically |
 | Input validation | Zod `.strict()` everywhere (no mass assignment), 100 kB body limit, ICD-10 / date formats |
 | Safe errors | uniform envelope, no stack traces/SQL; server logs only error class + request ID |
 | Data minimization | universities receive only granted claims; verification history stores no values; blockchain gets only a hash |
@@ -192,7 +193,7 @@ access_grants 1─* verifications
 
 ## 6. Tests
 
-`npm test` runs 104 tests in 8 files (in-memory SQLite, temporary key directory, injectable clock):
+`npm test` runs 110 tests in 9 files (109 pass; the real-Zcash e2e test is skipped unless `ZCASH_E2E=1`, see [`QA.md`](QA.md)) (in-memory SQLite, temporary key directory, injectable clock):
 
 | File | Covers |
 |---|---|
@@ -203,6 +204,7 @@ access_grants 1─* verifications
 | `verification.test.ts` | valid, tampered (value / payload / forged key / revoked key / missing / extra / wrong type), expired, revoked, unauthorized university, revoked access, expired access, incorrect commitment, missing connection, unconfirmed, never anchored, simulation, mode switch, injected txid, private-data exposure, audit history |
 | `blockchain-client.test.ts` | real HTTP client vs simulator; not configured, refused, timeout, 503, contract violation; full stack with simulator → `INDETERMINATE` |
 | `demo-flow.test.ts` | the seven demo steps end to end |
+| `e2e/zcash-real.test.ts` | **PENDING** real Zcash testnet acceptance test (`npm run test:zcash`) |
 | `review-regressions.test.ts` | findings of the adversarial review: revocation during in-flight verification, concurrent anchoring, stale anchor refresh, body-parser 4xx, clinic audit scope, signature encoding, txid binding |
 
 ---

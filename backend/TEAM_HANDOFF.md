@@ -1,6 +1,6 @@
 # Team Handoff — Backend (`feature/api`)
 
-Backend status: **implemented and tested** (104 tests). PR: https://github.com/TOOleksandr-0101/MedSec/pull/1 (not merged).
+Backend status: **implemented and tested** (109 passing tests + 1 real-Zcash test pending). QA guide: [`QA.md`](QA.md) · readiness: [`INTEGRATION_READINESS.md`](INTEGRATION_READINESS.md). PR: https://github.com/TOOleksandr-0101/MedSec/pull/1 (not merged).
 
 ## 1. Startup
 
@@ -10,7 +10,7 @@ npm install
 cp .env.example .env            # then fill in the three secrets (§4)
 npm run db:init                 # reset DB + seed demo accounts + clinic Ed25519 key
 npm run dev                     # http://localhost:3001/api
-npm test                        # 104 tests, all must pass
+npm test                        # 109 pass, 1 skipped (real Zcash e2e, pending)
 ```
 
 Optional:
@@ -51,7 +51,8 @@ Re-running `npm run db:init` wipes all credentials and grants, but keeps the cli
 | `BLOCKCHAIN_SERVICE_TOKEN` | `openssl rand -hex 32`. Must match the blockchain service |
 | `BLOCKCHAIN_SERVICE_URL` | default `http://localhost:4000`. Empty → all blockchain checks `UNAVAILABLE` |
 | `ALLOWED_ORIGINS` | default `http://localhost:5173` (comma-separated). Used for CORS and the CSRF Origin check |
-| `PORT` · `DATABASE_PATH` · `ISSUER_KEYS_DIR` · `BLOCKCHAIN_TIMEOUT_MS` | defaults `3001` · `data/medsec.sqlite` · `keys` · `5000` |
+| `BLOCKCHAIN_ANCHOR_TIMEOUT_MS` | default `60000`. Timeout for `POST /anchors` (tx construction + broadcast). On timeout the outcome is ambiguous; MedSec never retries automatically |
+| `PORT` · `DATABASE_PATH` · `ISSUER_KEYS_DIR` · `BLOCKCHAIN_TIMEOUT_MS` | defaults `3001` · `data/medsec.sqlite` · `keys` · `5000` (status reads) |
 
 ## 5. Frontend integration (`feature/ui`)
 
@@ -89,6 +90,8 @@ Requirements:
 
 - Check the header `X-Service-Token` against `BLOCKCHAIN_SERVICE_TOKEN`.
 - Return the **same `txid`** that was requested.
+- **Recommended (proposed, needs your agreement):** make `POST /anchors` idempotent per commitment — if the same commitment was already broadcast, return the original `txid` with `202` instead of sending a new transaction. This makes a clinic retry after an ambiguous timeout safe (see §8).
+- The backend waits up to `BLOCKCHAIN_ANCHOR_TIMEOUT_MS` (default 60 s) for `POST /anchors` and `BLOCKCHAIN_TIMEOUT_MS` (5 s) for reads. Return from `POST /anchors` right after broadcast; do not wait for confirmation.
 - Return `"pending"` (not `"not_found"`) while the tx is in the mempool.
 - Errors: `400 INVALID_COMMITMENT`; `503 WALLET_UNAVAILABLE` / `INSUFFICIENT_FUNDS` / `NODE_UNAVAILABLE`.
 - The service receives **only** the commitment. Never log or store anything else, and never commit seed phrases, spending keys or wallet files (`.gitignore` already covers `**/wallet/`, `wallet.dat` and `*seed*.txt`).
@@ -97,7 +100,8 @@ Requirements:
   1. Run the backend against the service.
   2. Run `npm run demo`.
   3. Step 4 must print `PASS BLOCKCHAIN_ANCHOR … Commitment found in Zcash testnet transaction` and `result: VALID`.
-  4. Check the txid in a testnet explorer.
+  4. Optionally look up the txid in a testnet explorer. **Note:** an explorer only shows that a transaction exists and was mined; it does **not** reveal or prove the content of a shielded memo. The commitment match is proven by the service reading the memo (with its viewing key) and by the backend comparing it to its own commitment.
+- Automated acceptance: `ZCASH_E2E=1 ZCASH_SERVICE_URL=http://localhost:4000 ZCASH_SERVICE_TOKEN=<token> npm run test:zcash` (broadcasts one testnet tx, waits for confirmation, requires `VALID`).
 
 ## 7. Remaining tasks
 
@@ -111,3 +115,16 @@ Requirements:
 | Team | Confirm the Zcash transaction type (shielded memo?) and update the Zcash answer in [`DEFENSE.md`](DEFENSE.md) | Medium |
 | Team | Submission: public repo, full 40-char commit hash (`git rev-parse HEAD`), video link in the Telegram topic | Before 2026-12-20 23:59 (Astana) |
 | feature/api | Review and merge PR #1 after a teammate's approval; support integration questions | Ongoing |
+
+## 8. Anchoring states and ambiguous timeouts
+
+| Stage | Where it is visible |
+|---|---|
+| Construction + broadcast | inside `POST /api/credentials/:id/anchor` (blocks up to `BLOCKCHAIN_ANCHOR_TIMEOUT_MS`) |
+| Accepted by the service | `202`, `blockchain.status = "submitted"`, txid known |
+| Pending confirmation | `GET …/anchor` keeps `submitted`; verification shows `BLOCKCHAIN_ANCHOR: UNAVAILABLE` → `INDETERMINATE` |
+| Confirmed | `status = "confirmed"` (≥ 1 confirmation **and** commitment read from the memo matches) |
+| Commitment verified | during every verification: on-chain commitment = SHA-256(presented payload) = stored commitment, mode unchanged, same txid |
+
+If `POST …/anchor` returns `503` with *"may still have been broadcast"*, **do not click retry immediately**. First check the blockchain service or wallet for a transaction carrying `MEDSEC1:<commitment>`. The backend recorded nothing, so a retry sends a new transaction unless the service is idempotent per commitment (see §6).
+

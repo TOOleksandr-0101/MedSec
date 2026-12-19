@@ -96,7 +96,7 @@ export async function createTestContext(): Promise<TestContext> {
     issuerKeysDir: keysDir,
     dataEncryptionKey: randomBytes(32),
     allowedOrigins: [ORIGIN],
-    blockchain: { timeoutMs: 1000 },
+    blockchain: { timeoutMs: 1000, anchorTimeoutMs: 1000 },
   };
   const db = openDatabase(":memory:");
   const blockchain = new FakeBlockchain();

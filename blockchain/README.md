@@ -1,0 +1,32 @@
+# MedSec testnet service (B2, live acceptance pending)
+
+Node 22.13+ with built-in SQLite. Run from blockchain with `node start.mjs`.
+Offline tests use injected RPC fixtures only. Run `node --test service.test.mjs`.
+
+Wallet owner: use a dedicated synced zcashd testnet wallet and authenticated
+loopback RPC at 127.0.0.1:18232. Verify the wallet has finished scanning,
+has spendable shielded funds in one pool and owns the unified address.
+Inject ZCASH_RPC_USER, ZCASH_RPC_PASSWORD, BLOCKCHAIN_SERVICE_TOKEN
+(random, at least 32 characters), ZCASH_ADDRESS and ZCASH_DB (absolute
+persistent SQLite file outside the checkout) privately. Leave ZCASH_APPROVAL_ID
+unset for read-only use. Health checks test chain, recent tip, estimated height
+and wallet availability. They cannot certify funding or scan completion.
+
+After owner approval for one synthetic registration, set ZCASH_APPROVAL_ID
+to a unique run identifier and restart on an isolated workstation. The first
+valid authenticated registration consumes that ID. z_sendmany requests a
+0.0001 test-ZEC self-transfer with FullPrivacy and automatic fee. Use the
+same DB across restarts and only one service per wallet. Never reset the DB
+or rotate the run ID to retry. A pending operation can be polled by repeating
+the same commitment. Missing operation ID, failed or forgotten job requires
+manual wallet reconciliation. A 503 may mean broadcast already occurred.
+Read-back uses gettransaction and z_viewtransaction, never the registration DB.
+
+Backend developer: agree a window and one operator with the owner. Set
+ZCASH_SERVICE_URL=http://127.0.0.1:4000 and inject ZCASH_SERVICE_TOKEN
+matching BLOCKCHAIN_SERVICE_TOKEN. Check authenticated GET /health first.
+From backend run `npm run test:zcash` exactly once after approval.
+Record submit ms, time from submit response to first observed confirmation
+(includes polling delay), network, mode, confirmation count, check and verdict.
+Compare to 60 s submit and 5 s read limits. Stop the service and restart
+read-only after the run. No wallet material or credentials in Git or issues.

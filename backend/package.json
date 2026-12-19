@@ -14,7 +14,8 @@
     "keys:generate": "tsx src/db/seed.ts --keys-only",
     "blockchain:sim": "tsx scripts/blockchain-simulator.ts",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "demo": "tsx scripts/demo.ts"
   },
   "license": "MIT",
   "dependencies": {

@@ -28,12 +28,19 @@ The frontend branch starts from main. At final QA, main still contained the orig
 
 The implementation follows approved API contract v0.4.1 and was checked against backend routes and schemas. Actual unregistered anchors return `confirmations: null`, which the frontend supports. Health exposes reachability, mode and network, not synchronization progress. Verification history deliberately returns `verifiedClaims: null`. No endpoints or request fields have been added. v0.4.1 changes timeout and evidence semantics without changing API shapes. Anchor submission can take 60 seconds. The UI permits 75 seconds and treats an interrupted or failed server response conservatively as an unresolved outcome.
 
-## Three-minute demonstration
+## Recording demonstration (maximum 150 seconds)
 
-1. Sign in as Clinic. Issue a synthetic credential to `student@medsec.demo`. Open it and select Register commitment. Keep the details open while the anchor is pending. The status refreshes approximately every five seconds.
-2. Sign out and sign in as Student. Open private notes if desired, then choose Share access. Name and fitness are mandatory. Select a university, optional claims and a duration of 1–90 days. Review both disclosure preview columns before submitting.
-3. Sign in as University. Review the shared credential and select Verify credential. Inspect every check returned by the backend. Select Test modified credential to flip the fitness claim in an independent local copy while preserving the signature and signed digests. The real backend returns the result.
-4. Sign in as Student and revoke access under Access permissions. Sign back in as University. The active list no longer contains the grant. An already open review observes revocation during its next access refresh or verification request.
+Use [demo/RECORDING_RUNBOOK.md](demo/RECORDING_RUNBOOK.md) for exact clicks, recording setup and the privacy audit. English narration is prepared separately in [demo/SCRIPT_SIMULATOR.md](demo/SCRIPT_SIMULATOR.md) and [demo/SCRIPT_TESTNET.md](demo/SCRIPT_TESTNET.md).
+
+Prepare three independent cookie contexts before recording. With the existing synthetic seed password exported locally as MEDSEC_TEST_PASSWORD, run this launcher from frontend/.
+
+```bash
+node scripts/demo-browser.mjs
+```
+
+The launcher authenticates Clinic, Student and University in separate Playwright contexts at 1920 × 1080. It never logs passwords or cookies and does not issue credentials or broadcast transactions. Authentication happens before recording. If Chrome launch is blocked on your host, run it in a supported environment or prepare three genuinely separate browser profiles.
+
+The live sequence covers issuance, commitment registration, disclosure preview, seven-day consent, seven verification checks, modified-copy rejection and access revocation. Keep the private clinical section closed. The prepared scripts target 145 seconds; verify actual delivery time in a rehearsal.
 
 Use the real Zcash service for a confirmed testnet result. With the backend simulator, the interface displays exactly `SIMULATED — not on Zcash`, excludes explorer links, and renders `INDETERMINATE` in amber. With the service stopped, health reports disconnected and registration errors remain visible with a retry action. A known failed registration may be retried. A submitted or confirmed registration cannot be resubmitted. An unresolved submission disables further POST attempts, including after a dialog reopen or page reload. Check registration status first. If MedSec has no transaction, the wallet owner must check the service and wallet before explicitly enabling another submission under Wallet-owner recovery. This action does not broadcast anything.
 
@@ -100,3 +107,16 @@ MEDSEC_REAL_TESTNET=1 MEDSEC_REAL_CREDENTIAL_ID=<already-confirmed-synthetic-cre
 The scenario requires `confirmed`, `zcash-testnet`, `testnet`, at least one confirmation, all seven checks, `BLOCKCHAIN_ANCHOR: PASS` and `VALID`. An explorer link alone is insufficient evidence of a shielded memo commitment.
 
 If file watching is unavailable in a sandbox, restart Vite before checking the final build or set `CHOKIDAR_USEPOLLING=true` locally. No repository configuration change is needed.
+
+
+## Clean merged-main verification
+
+Backend PR #1 and frontend PR #2 require team approval and merging before final clean-main runtime acceptance. Run this gate from the repository root.
+
+```bash
+node frontend/scripts/check-clean-main.mjs
+```
+
+It fetches main and reports BLOCKED while both components are absent. Once they are present, it creates a fresh checkout, installs locked dependencies and checks TypeScript. Runtime integration tests require starting an isolated backend, simulator and frontend from that checkout. The script prints this remaining requirement explicitly.
+
+Current demonstration preparation results are recorded in [demo/DEMO_READINESS.md](demo/DEMO_READINESS.md).

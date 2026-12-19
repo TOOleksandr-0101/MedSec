@@ -1240,16 +1240,16 @@ nav a:hover {
   flex: 1;
 }
 .check-row strong {
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: 0.3px;
 }
 .check-row p {
   color: #596f77;
-  font-size: 11px;
+  font-size: 12px;
   margin-top: 5px;
 }
 .check-row .badge {
-  font-size: 8px;
+  font-size: 10px;
 }
 .audit-row strong {
   font-size: 12px;
@@ -1490,4 +1490,26 @@ nav a:hover {
   margin-top: 3px;
   accent-color: #087f68;
   flex-shrink: 0;
+}
+
+.clinical-fields {
+  border: 1px solid #e0e7e4;
+  border-radius: 8px;
+  padding: 14px;
+  margin: 10px 0 18px;
+}
+.clinical-fields summary {
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+  color: #3a6057;
+}
+.clinical-fields summary svg {
+  display: inline-block;
+  vertical-align: middle;
+  margin-right: 8px;
+}
+.clinical-fields[open] > p {
+  font-size: 11px;
+  margin: 13px 0;
 }

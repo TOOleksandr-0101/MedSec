@@ -78,6 +78,13 @@ it.skipIf(!password)(
       screen.getByRole("button", { name: "Issue credential", exact: true }),
     );
     let dialog = within(screen.getByRole("dialog"));
+    expect(
+      (
+        screen
+          .getByRole("dialog")
+          .querySelector(".clinical-fields") as HTMLDetailsElement
+      ).open,
+    ).toBe(false);
     const holder = `Synthetic integration ${Date.now()}`;
     fireEvent.change(dialog.getByLabelText("Full name"), {
       target: { value: holder },

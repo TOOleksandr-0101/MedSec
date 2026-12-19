@@ -41,16 +41,14 @@ export default function Login() {
         <div className="story-body">
           <span className="eyebrow">CARE WITHOUT OVERSHARING</span>
           <h1>
-            Your health.
+            Medical credentials.
             <br />
-            Your proof.
-            <br />
-            <em>Your choice.</em>
+            <em>Shared on your terms.</em>
           </h1>
           <p>
-            Share the proof that matters.
+            Choose which claims a university can access.
             <br />
-            Keep your medical story private.
+            Keep clinical details private.
           </p>
           <div className="credential-illustration">
             <div className="illustration-top">
@@ -77,7 +75,8 @@ export default function Login() {
           </div>
         </div>
         <footer>
-          Prove eligibility. Protect privacy.<span>Anchored on Zcash</span>
+          Prove eligibility. Protect privacy.
+          <span>Zcash commitment anchoring</span>
         </footer>
       </section>
       <section className="login-form-panel">
@@ -87,12 +86,9 @@ export default function Login() {
         </div>
         <div className="login-content">
           <span className="eyebrow">WELCOME TO MEDSEC</span>
-          <h2>
-            A little proof.
-            <br />A lot more privacy.
-          </h2>
+          <h2>Sign in to MedSec</h2>
           <p className="muted">
-            Sign in to your secure medical credential workspace.
+            Manage credentials, sharing permissions and verification.
           </p>
           {message && (
             <div className="notice warning">

@@ -44,7 +44,7 @@ export default function University({ history = false }: { history?: boolean }) {
       <div className="page-heading">
         <div>
           <span className="eyebrow">UNIVERSITY WORKSPACE</span>
-          <h1>{history ? "Verification history" : "Verify with confidence"}</h1>
+          <h1>{history ? "Verification history" : "Verify credentials"}</h1>
           <p>
             {history
               ? "A record of checks, without storing medical claim values."

@@ -114,8 +114,8 @@ function Workspace() {
         <div className="sidebar-bottom">
           <div className="privacy-note">
             <ShieldCheck size={23} />
-            <strong>Privacy, by design.</strong>
-            <p>Proof goes further when your personal details stay protected.</p>
+            <strong>Share only what is needed.</strong>
+            <p>Students control which claims each university can access.</p>
           </div>
           <div className="profile">
             <span className="avatar">{user.displayName.slice(0, 1)}</span>

@@ -92,7 +92,7 @@ export default function Credentials() {
           <h1>{clinic ? "Medical credentials" : "My credentials"}</h1>
           <p>
             {clinic
-              ? "Issue trusted proof. Keep clinical details protected."
+              ? "Issue and manage medical fitness certificates."
               : "Choose what to share, who sees it, and for how long."}
           </p>
         </div>
@@ -326,35 +326,44 @@ function IssueForm({ close, done }: { close: () => void; done: () => void }) {
             </select>
           </Field>
         </div>
-        <div className="form-section">
-          <LockKeyhole size={17} />
-          <strong>Private clinical information</strong>
-          <p>Available only to the issuing clinic and this student.</p>
-        </div>
-        <div className="form-grid">
-          <Field label="Examining physician">
-            <input
-              name="examiningPhysician"
-              defaultValue="Dr. Demo Physician"
-              required
-              maxLength={120}
+        <details
+          className="clinical-fields"
+          onInvalid={(event) => {
+            event.currentTarget.open = true;
+          }}
+        >
+          <summary>
+            <LockKeyhole size={17} />
+            Private clinical information
+          </summary>
+          <p className="muted">
+            Available only to the issuing clinic and this student.
+          </p>
+          <div className="form-grid">
+            <Field label="Examining physician">
+              <input
+                name="examiningPhysician"
+                defaultValue="Dr. Demo Physician"
+                required
+                maxLength={120}
+              />
+            </Field>
+            <Field
+              label="Diagnosis codes"
+              hint="Optional ICD-10 codes, separated by commas. Up to 20."
+            >
+              <input name="diagnosisCodes" placeholder="e.g. J45.0" />
+            </Field>
+          </div>
+          <Field label="Clinical notes">
+            <textarea
+              name="clinicalNotes"
+              maxLength={4000}
+              rows={3}
+              placeholder="Synthetic clinical notes"
             />
           </Field>
-          <Field
-            label="Diagnosis codes"
-            hint="Optional ICD-10 codes, separated by commas. Up to 20."
-          >
-            <input name="diagnosisCodes" placeholder="e.g. J45.0" />
-          </Field>
-        </div>
-        <Field label="Clinical notes">
-          <textarea
-            name="clinicalNotes"
-            maxLength={4000}
-            rows={3}
-            placeholder="Synthetic clinical notes"
-          />
-        </Field>
+        </details>
         <ErrorNotice error={operation.error} />
         <div className="form-footer">
           <button type="button" className="button secondary" onClick={close}>

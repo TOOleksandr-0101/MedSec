@@ -16,9 +16,9 @@ Related docs: [`DEMO.md`](DEMO.md) (walkthrough), [`TEAM_HANDOFF.md`](TEAM_HANDO
 | Blockchain client + simulator end to end (real HTTP) | `test/blockchain-client.test.ts` | spawns the simulator and raw HTTP servers in-process | `npm test` | PASS, reaching **SIMULATED** end to end |
 | Live simulator demo (running processes) | `scripts/demo.ts` | backend + `npm run blockchain:sim` | `npm run demo` | SIMULATED |
 | **Real Zcash** end to end | `test/e2e/zcash-real.test.ts` | `feature/zcash` service on testnet | `npm run test:zcash` | **PENDING** (skipped by `npm test`) |
-| **Browser** end to end | manual checklist (§5) | `feature/ui` | manual | **PENDING** |
+| **Browser** end to end | `frontend/test/e2e/*.spec.ts` (Playwright) + manual checklist (§5) | `feature/ui` + backend + simulator, Google Chrome | `npx playwright test` in `frontend/` | **SIMULATED** (main workflow PASS; mobile scenario FAIL: test-helper defect, fix requested) |
 
-No browser automation dependency is added on purpose; the browser checklist is manual until the frontend exists.
+The backend adds no browser automation dependency; Playwright lives in `frontend/`.
 
 ## 2. Baseline validation
 
@@ -97,7 +97,9 @@ Environment variables override `backend/.env`, so `DATABASE_PATH=/tmp/x.sqlite P
 | Zcash memo content | must be exactly `MEDSEC1:<commitment>`; read back in `test:zcash` | **PENDING** |
 | Browser-visible responses | §5 browser checklist (DevTools → Network) | **PENDING** |
 
-## 5. Browser checklist (PENDING until `feature/ui` is merged)
+## 5. Browser checklist (executed in Phase B1 with the simulator; repeat with real Zcash)
+
+Automated equivalents: `frontend/test/e2e/workflow.spec.ts` (Playwright, needs Google Chrome and `MEDSEC_TEST_PASSWORD`) and the network capture described in `INTEGRATION_READINESS.md` §5. On Node ≥ 25, run frontend Vitest with `NODE_OPTIONS=--no-experimental-webstorage`.
 
 Start all three services (frontend `:5173`, backend `:3001`, blockchain `:4000`), then in a browser with DevTools open:
 
@@ -132,16 +134,18 @@ An explorer lookup only shows that the transaction exists. It cannot show a shie
 
 ## 7. Integration acceptance checklist
 
+Status as of Phase B1 (`9c5bd7a` + `744a16f`); evidence and tested SHAs are in [`INTEGRATION_READINESS.md`](INTEGRATION_READINESS.md) §9.
+
 | # | Criterion | Status now |
 |---|---|---|
-| 1 | Backend tests, typecheck and audit clean on the PR head | PASS |
+| 1 | Backend tests, typecheck and audit clean on the PR head | PASS (Node 22.13 NOT RUN) |
 | 2 | Clean install from a fresh clone; health `200` | PASS |
-| 3 | Frontend uses the Vite proxy; login cookie works in the browser | PENDING |
-| 4 | All three role flows work in the UI | PENDING |
-| 5 | UI renders `VALID` / `INVALID` / `INDETERMINATE` and the `SIMULATED` label per handoff rules | PENDING |
-| 6 | Blockchain service implements §5 (health, anchors, read-back, token, same txid) | PENDING |
-| 7 | `npm run test:zcash` passes on testnet | PENDING |
-| 8 | Measured submit latency < `BLOCKCHAIN_ANCHOR_TIMEOUT_MS` with margin | PENDING |
-| 9 | Full 7-step demo through the browser with real Zcash → `VALID`, then `INVALID` ×2 | PENDING |
-| 10 | Privacy checks in the browser Network tab | PENDING |
-| 11 | Final submission audit (secrets, README, commit SHA) | PENDING (preliminary audit PASS on `feature/api`) |
+| 3 | Frontend uses the Vite proxy; login cookie works in the browser | PASS |
+| 4 | All three role flows work in the UI | SIMULATED |
+| 5 | UI renders `VALID` / `INVALID` / `INDETERMINATE` and the `SIMULATED` label per handoff rules | SIMULATED (live `VALID` needs Zcash) |
+| 6 | Blockchain service implements §5 (health, anchors, read-back, token, same txid) | BLOCKED (no `feature/zcash`) |
+| 7 | `npm run test:zcash` passes on testnet | BLOCKED |
+| 8 | Measured submit latency < `BLOCKCHAIN_ANCHOR_TIMEOUT_MS` with margin | BLOCKED |
+| 9 | Full 7-step demo through the browser with real Zcash → `VALID`, then `INVALID` ×2 | BLOCKED |
+| 10 | Privacy checks in the browser Network tab | SIMULATED (automated capture clean) |
+| 11 | Final submission audit (secrets, README, commit SHA) | PENDING (scans clean; final SHA, names, license, video pending) |

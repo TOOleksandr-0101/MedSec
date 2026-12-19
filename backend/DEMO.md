@@ -234,23 +234,65 @@ curl -s -b /tmp/clinic.jar -X POST "$API/credentials/$CRED/revoke" -H "$O" -H "$
 
 ---
 
-## 4. Suggested 3-minute video outline (backend part)
+## 4. Three-minute video plan (browser UI, all three services)
 
-| Time | Show |
+**Hard limit: 3:00.** Record in the browser at `http://localhost:5173`. Use three browser profiles or windows (clinic, student, university) that are already logged in, so no time is spent typing passwords. The terminal running `npm run demo` is optional backup evidence only.
+
+**Status: PENDING genuine Zcash.** Scenes 2 and 4 are only valid for the final video with the real `blockchain/` service (`mode: "zcash-testnet"`). With the simulator, the UI shows `SIMULATED — not on Zcash` and the result is amber `INDETERMINATE`. Such a recording must say so and must not be presented as Zcash.
+
+**Accounts** (synthetic; password = `SEED_DEMO_PASSWORD`): `clinic@medsec.demo`, `student@medsec.demo`, `university@medsec.demo`. `university2@medsec.demo` is optional, for the unauthorized-university check.
+
+**Synthetic credential data** (type it in the clinic's "Issue credential" dialog):
+
+| Field | Value |
 |---|---|
-| 0:00–0:20 | Problem: universities need proof of medical fitness, not diagnoses |
-| 0:20–0:50 | Clinic issues credential; show commitment + Ed25519 signature |
-| 0:50–1:20 | Anchor on Zcash testnet; show txid and confirmation (real service) |
-| 1:20–1:50 | Student grants access to 2 of 5 claims for 7 days |
-| 1:50–2:15 | University verifies → `VALID`; presentation has no diagnoses; private endpoint → 403 |
-| 2:15–2:35 | Change `fitForStudy` → `INVALID` |
-| 2:35–3:00 | Student revokes → 403 + `INVALID`; access history |
+| Full name | `Aigerim Demo` |
+| Date of birth | `2007-03-14` |
+| Fitness for study | Yes |
+| Vaccinations | Yes |
+| Physical activity group | main |
+| Diagnosis codes (private) | `J45.0` |
+| Clinical notes (private) | `Mild intermittent asthma, controlled. Synthetic record.` |
+| Examining physician (private) | `Dr. Demo Physician` |
+
+| # | Time | Scene | Expected UI state | Expected API / result |
+|---|---|---|---|---|
+| 1 | 0:00–0:25 | Problem in one sentence. The **clinic** clicks "Issue credential" and fills the form | New card "Aigerim Demo", status active. "View credential" → "Signature and commitment" shows `Ed25519 · Key …` and the commitment hash | `POST /api/credentials` → `201`, `blockchain.status: not_registered` |
+| 2 | 0:25–0:55 | Clinic clicks "Register commitment" | Header and anchor box show `Zcash testnet`; `submitted` → `confirmed`; txid and an HTTPS explorer link | `POST …/anchor` → `202` `zcash-testnet`; later `GET …/anchor` → `confirmed`, confirmations ≥ 1 |
+| 3 | 0:55–1:20 | **Student**: "Share access" → Demo Technical University; full name + fitness (locked, mandatory); duration 7 days → "Grant access" | Permission listed as active, with its expiry date | `POST /api/grants` → `201` |
+| 4 | 1:20–1:50 | **University**: "Review & verify" → "Verify credential" | Green **VALID** banner; 7 checks PASS including `BLOCKCHAIN_ANCHOR` | `POST /api/verifications` → `result: "VALID"` |
+| 5 | 1:50–2:05 | Point out what the university sees | Only full name and fitness; no date of birth, no diagnoses, no notes | presentation contains 2 disclosures; `GET …/private` as university → `403` |
+| 6 | 2:05–2:25 | University: "Test modified credential" (flips fitness locally) | Red **INVALID**; `DISCLOSURE INTEGRITY: FAIL` | `result: "INVALID"` |
+| 7 | 2:25–2:45 | **Student**: Access permissions → "Revoke access" → "Confirm revocation" | Permission shows `revoked`; the university dialog shows "Access is no longer available." within ~15 s | `POST /api/grants/:id/revoke` → `200` |
+| 8 | 2:45–3:00 | University tries again; student opens "Access history" | No claims and no verify button. History lists issuance, grant, access, verification, revocation | presentation → `403`; re-verification of an old copy → `INVALID` (`ACCESS_GRANT: FAIL`) |
+
+**Blockchain evidence to show** (real service only): the txid, the confirmation count and the network label in the anchor box, and `BLOCKCHAIN_ANCHOR: PASS` with its detail ("Commitment found in Zcash testnet transaction, N confirmation(s)"). The evidence is the service reading back the memo commitment and the backend comparing it with the hash of the presented payload. An explorer page only proves that a transaction exists; it cannot show a shielded memo.
+
+**If testnet confirmation is slow** (honest strategy, see §0):
+
+1. Before recording, anchor one synthetic credential and wait until it is `confirmed`.
+2. In the video, show scenes 1–2 live on a new credential (it may stay `submitted`).
+3. Say explicitly: *"this second credential was anchored earlier today; the new one is still waiting for a block."*
+4. Run scenes 3–8 on the earlier credential.
+
+Never present the earlier transaction as broadcast live, never edit the confirmation count, and never present simulated output as Zcash.
+
+**Before recording:**
+- `npm run db:init` for a clean history;
+- all 3 services healthy (header shows `Zcash testnet`);
+- browser at `http://localhost:5173` (not `127.0.0.1` unless it is in `ALLOWED_ORIGINS`);
+- close DevTools unless scene 5 shows the Network tab.
+
+The UI-specific recovery steps are in §5.
 
 ## 5. Recovery steps for common demo failures
 
 | Symptom | Cause | Fix |
 |---|---|---|
 | `ORIGIN_NOT_ALLOWED` | POST without an allowed `Origin` (curl) or the frontend runs on another port | add `-H "Origin: http://localhost:5173"`; or add the UI origin to `ALLOWED_ORIGINS` and restart |
+| UI login fails with "origin not allowed" | browser opened at `http://127.0.0.1:5173` (the URL Vite prints) but `.env` allows only `localhost` | open `http://localhost:5173`, or use the current `.env.example` value of `ALLOWED_ORIGINS` (both loopback origins) and restart the backend |
+| UI header: "Blockchain service disconnected" | service on `:4000` not running or wrong token | start it; check `BLOCKCHAIN_SERVICE_URL` / token; reload |
+| UI: "Registration outcome needs confirmation" | ambiguous anchor timeout; the tx may exist | press "Check registration status". Enable a new submission **only** after the wallet owner confirms no broadcast |
 | Login works, then every call returns `401` | cookie not stored: `NODE_ENV=production` on plain HTTP (Secure cookie), cookie path mismatch, or a direct cross-origin call without `credentials: "include"` | use `NODE_ENV=development` locally; call through the Vite proxy `/api` |
 | `401` after a break | idle session expired (60 min) | log in again |
 | Health shows `reachable: false` | blockchain service not running, wrong URL or port | start it; check `BLOCKCHAIN_SERVICE_URL` |

@@ -108,8 +108,8 @@ Requirements:
 | Owner | Task | Priority |
 |---|---|---|
 | feature/zcash | Implement §6 on testnet; fund the testnet wallet; pass the acceptance test | **Critical**: required for any `VALID` and for "Use of Zcash" (25%) |
-| feature/ui | Build the screens in §5 with the rendering rules; tamper and revoke buttons for the demo | **Critical**: Functionality (30%) |
-| feature/ui, feature/zcash | Open PRs into `main`; resolve conflicts in the shared root `README.md` / `.gitignore` | High |
+| feature/ui | Done (PR #2, verified with the simulator). Fix the review items M1, M2, L1 in [`INTEGRATION_READINESS.md`](INTEGRATION_READINESS.md) §6 | High |
+| feature/zcash | Answer the coordination request in [`INTEGRATION_READINESS.md`](INTEGRATION_READINESS.md) §8 (idempotent `POST /anchors`, latency); open a PR into `main` | **Critical** |
 | Team | Update the root README status table once frontend and Zcash are verified; add team member names; choose a license | High |
 | Team | End-to-end rehearsal: frontend + backend + real Zcash; record the ≤ 3 min video ([`DEMO.md`](DEMO.md) §4) | High |
 | Team | Confirm the Zcash transaction type (shielded memo?) and update the Zcash answer in [`DEFENSE.md`](DEFENSE.md) | Medium |

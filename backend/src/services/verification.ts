@@ -210,8 +210,6 @@ async function checkAnchor(
 
 export async function verifyPresentation(deps: AppDeps, user: AuthUser, p: Presentation) {
   const { db, clock } = deps;
-  const now = clock();
-  const grant = getGrantRow(db, p.grantId);
   const payloadParse = signedPayloadSchema.safeParse(p.credential.payload);
   const parsed = payloadParse.success ? payloadParse.data : null;
 
@@ -220,10 +218,24 @@ export async function verifyPresentation(deps: AppDeps, user: AuthUser, p: Prese
   let verifiedClaims: Record<string, unknown> | null = null;
   let credentialId: string | null = null;
 
+  // Pre-check: do not even contact the blockchain service without a valid grant.
+  const preGrant = getGrantRow(db, p.grantId);
+  const pre = checkAccessGrant(user, preGrant, p.credential.payload.id, clock());
+
+  // The ONLY await happens here, before any consent/revocation decision. Everything below
+  // re-reads the DB and runs synchronously (single-threaded Node + synchronous node:sqlite),
+  // so a revocation that lands while the blockchain call is in flight is always observed.
+  let anchor: Awaited<ReturnType<typeof checkAnchor>> | null = null;
+  if (pre.status === "PASS" && preGrant) {
+    anchor = await checkAnchor(deps, p, getCredentialRow(db, preGrant.credential_id)!, clock());
+  }
+
+  const now = clock();
+  const grant = getGrantRow(db, p.grantId);
   const access = checkAccessGrant(user, grant, p.credential.payload.id, now);
   checks.push(access);
 
-  if (access.status === "PASS" && grant) {
+  if (access.status === "PASS" && grant && anchor) {
     const cred = getCredentialRow(db, grant.credential_id)!;
     credentialId = cred.id;
     checks.push(checkSignature(deps, p, parsed));
@@ -239,7 +251,6 @@ export async function verifyPresentation(deps: AppDeps, user: AuthUser, p: Prese
         ? { name: "REVOCATION", status: "FAIL", detail: "Credential has been revoked by the issuer" }
         : { name: "REVOCATION", status: "PASS", detail: "Not revoked" },
     );
-    const anchor = await checkAnchor(deps, p, cred, now);
     checks.push(anchor.check);
     blockchain = anchor.blockchain;
 

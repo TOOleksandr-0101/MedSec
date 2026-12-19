@@ -27,7 +27,7 @@ export interface AuditEntry {
   targetId?: string;
   /** Student whose data the event concerns (scopes the student's access history). */
   subjectStudentId?: string;
-  /** Clinic that issued the credential the event concerns. */
+  /** Clinic that issued the credential the event concerns (stored for forensics; not used to widen clinic visibility). */
   issuerOrgId?: string;
 }
 
@@ -77,7 +77,9 @@ export function listAuditEvents(db: DB, user: AuthUser, limit: number) {
     where = "a.subject_student_id = $me OR a.actor_user_id = $me";
     params.me = user.id;
   } else if (user.role === "clinic") {
-    where = "a.issuer_org_id = $org OR a.actor_org_id = $org";
+    // Only actions performed by the clinic's own staff. The clinic must NOT learn which
+    // universities a student shared the credential with (data minimization).
+    where = "a.actor_org_id = $org";
     params.org = user.organizationId!;
   } else {
     where = "a.actor_org_id = $org";

@@ -25,6 +25,12 @@ export const errorHandler: ErrorRequestHandler = (err, req, res, _next) => {
     appErr = new AppError("VALIDATION_ERROR", "Malformed JSON body.");
   } else if (err?.type === "entity.too.large") {
     appErr = new AppError("VALIDATION_ERROR", "Request body too large.");
+  } else if (typeof err?.status === "number" && err.status === 415) {
+    // body-parser: unsupported charset / content encoding
+    appErr = new AppError("UNSUPPORTED_MEDIA_TYPE", "Unsupported request encoding.");
+  } else if (typeof err?.status === "number" && err.status >= 400 && err.status < 500 && err.expose) {
+    // other client errors raised by body-parser (e.g. corrupt gzip body)
+    appErr = new AppError("VALIDATION_ERROR", "Malformed request body.");
   } else {
     console.error(`[${req.requestId}] Unhandled error: ${err?.name ?? "Error"}`);
     appErr = new AppError("INTERNAL_ERROR", "An unexpected error occurred.");

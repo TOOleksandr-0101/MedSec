@@ -31,6 +31,9 @@ export class FakeBlockchain implements BlockchainClient {
   readonly memos = new Map<string, string | null>(); // txid -> commitment
   readonly modes = new Map<string, BlockchainMode>(); // txid -> mode at anchor time
   anchorCalls: string[] = [];
+  /** Artificial latency (ms) to reproduce races with in-flight requests. */
+  anchorDelayMs = 0;
+  getAnchorDelayMs = 0;
 
   private ensureUp() {
     if (!this.available) throw new BlockchainUnavailableError("connection failed");
@@ -42,6 +45,7 @@ export class FakeBlockchain implements BlockchainClient {
   }
 
   async anchor(commitment: string) {
+    if (this.anchorDelayMs) await new Promise((r) => setTimeout(r, this.anchorDelayMs));
     this.ensureUp();
     if (!/^[0-9a-f]{64}$/.test(commitment)) throw new BlockchainServiceError("INVALID_COMMITMENT");
     this.anchorCalls.push(commitment);
@@ -52,6 +56,7 @@ export class FakeBlockchain implements BlockchainClient {
   }
 
   async getAnchor(txid: string): Promise<AnchorStatusResult> {
+    if (this.getAnchorDelayMs) await new Promise((r) => setTimeout(r, this.getAnchorDelayMs));
     this.ensureUp();
     if (!this.memos.has(txid)) {
       return { txid, status: "not_found", commitment: null, confirmations: 0, mode: this.mode, network: "testnet" };

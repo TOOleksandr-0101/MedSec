@@ -151,7 +151,8 @@ access_grants 1─* verifications
 | CSRF | SameSite=Strict + exact `Origin` allow-list on every POST (incl. login) + JSON-only bodies + CORS without `*` |
 | RBAC | `requireRole` per route; denials audit-logged |
 | Object-level access | services check ownership/membership; foreign objects → `404` (no existence oracle) |
-| Consent | grant status read from DB on every request; revocation is immediate |
+| Consent | grant status read from DB on every request; revocation is immediate, including during an in-flight verification (consent/revocation evaluated after the only async step) |
+| Race conditions | duplicate-grant check inside `BEGIN IMMEDIATE`; per-credential in-flight lock for anchoring (no double broadcast); anchor updates bound to `txid` |
 | Signatures | Ed25519 over canonical JSON; verification uses **only** the server's key registry |
 | Selective disclosure | per-claim 16-byte salt, `SHA-256(canonical([salt, name, value]))` — not ZK |
 | Commitment | `SHA-256(canonical(payload))`; payload contains 32-byte random nonce |
@@ -181,7 +182,7 @@ access_grants 1─* verifications
 - **Public claims are stored in plaintext** in `credentials.claims_json` (only private clinical data is encrypted).
 - **Single AES key, no key rotation** for either the AES key or issuer keys (a revoked issuer key invalidates all its credentials).
 - **Keys on disk**, not in an HSM/KMS. Anyone with filesystem access to the server can sign and decrypt.
-- **In-memory rate limiter** (resets on restart, single process only).
+- **In-memory rate limiter and anchoring lock** (reset on restart, correct for a single process only).
 - **Stable pseudonymous subject ID** in the signed payload lets cooperating universities link presentations of the same student.
 - **Trust registry is local**: the backend decides which clinics are trusted; there is no external accreditation list.
 - **Lightweight sessions**: no MFA, no password reset, no account management — demo accounts only.
@@ -191,7 +192,7 @@ access_grants 1─* verifications
 
 ## 6. Tests
 
-`npm test` runs 93 tests in 7 files (in-memory SQLite, temporary key directory, injectable clock):
+`npm test` runs 104 tests in 8 files (in-memory SQLite, temporary key directory, injectable clock):
 
 | File | Covers |
 |---|---|
@@ -202,6 +203,7 @@ access_grants 1─* verifications
 | `verification.test.ts` | valid, tampered (value / payload / forged key / revoked key / missing / extra / wrong type), expired, revoked, unauthorized university, revoked access, expired access, incorrect commitment, missing connection, unconfirmed, never anchored, simulation, mode switch, injected txid, private-data exposure, audit history |
 | `blockchain-client.test.ts` | real HTTP client vs simulator; not configured, refused, timeout, 503, contract violation; full stack with simulator → `INDETERMINATE` |
 | `demo-flow.test.ts` | the seven demo steps end to end |
+| `review-regressions.test.ts` | findings of the adversarial review: revocation during in-flight verification, concurrent anchoring, stale anchor refresh, body-parser 4xx, clinic audit scope, signature encoding, txid binding |
 
 ---
 

@@ -1,0 +1,238 @@
+# MedSec Backend — Demo Guide
+
+Exact commands to start the backend and walk through the seven-step demo, using the scripted client or raw `curl`.
+
+> All data is synthetic. Read §0 first: whether step 2 is real Zcash or a simulation depends on the blockchain service you connect.
+
+---
+
+## 0. Real Zcash vs simulation — read first
+
+| Blockchain service on `BLOCKCHAIN_SERVICE_URL` | Step 2 shows | Step 4 result |
+|---|---|---|
+| Team Zcash module (`blockchain/`, `mode: "zcash-testnet"`) | real testnet txid, confirmations | **`VALID`** once ≥ 1 confirmation |
+| `npm run blockchain:sim` (`mode: "simulation"`) | simulated txid, labeled `simulation` | **`INDETERMINATE`** (`BLOCKCHAIN_ANCHOR: SIMULATED`) |
+| nothing running | anchoring fails with `503 BLOCKCHAIN_UNAVAILABLE` | `INVALID` (`BLOCKCHAIN_ANCHOR: FAIL` — never anchored) |
+
+The backend **never** reports `VALID` for a simulated, unconfirmed, or unreachable anchor. For the final video, use the real Zcash service.
+
+---
+
+## 1. Start
+
+```bash
+cd backend
+npm install
+cp .env.example .env
+```
+
+Edit `backend/.env`:
+
+```bash
+DATA_ENCRYPTION_KEY=<output of: openssl rand -base64 32>
+BLOCKCHAIN_SERVICE_URL=http://localhost:4000
+BLOCKCHAIN_SERVICE_TOKEN=<output of: openssl rand -hex 32>   # same value in the blockchain service
+SEED_DEMO_PASSWORD=<your local demo password, min 12 chars>
+```
+
+Then, in three terminals:
+
+```bash
+# terminal 1 — blockchain service (ONE of these)
+cd blockchain && <team Zcash service start command>     # real Zcash testnet
+cd backend && npm run blockchain:sim                     # ⚠️ simulation only
+
+# terminal 2 — backend
+cd backend
+npm run db:init        # resets the DB: demo accounts + issuer key
+npm run dev            # → MedSec backend listening on http://localhost:3001/api
+
+# terminal 3 — sanity check
+curl -s http://localhost:3001/api/health
+# {"data":{"status":"ok","blockchain":{"reachable":true,"mode":"zcash-testnet","network":"testnet"}}}
+# (mode "simulation" with the simulator; reachable:false if no service is running)
+```
+
+---
+
+## 2. Scripted demo (fastest)
+
+```bash
+cd backend && npm run demo
+```
+
+It logs in as clinic, student and university, then runs the seven steps and prints every verification check. Expected output (with the **simulator**; with real Zcash, step 4's last line reads `PASS … Commitment found in Zcash testnet transaction, N confirmation(s)` and the result is `VALID`):
+
+```
+[1/7] Clinic issues a signed credential (synthetic data)
+  credential 41fad06c-…   Ed25519 keyId 8093b434077399d5   commitment 118df755…
+[2/7] Register the credential commitment on the blockchain service
+  submitted: txid 1de3c836… (mode simulation, network simulated)
+  anchor status: confirmed
+[3/7] Student grants access to Demo Technical University (holderName + fitForStudy only)
+[4/7] University fetches the presentation and verifies it
+  result: INDETERMINATE
+    PASS        ACCESS_GRANT          Active grant until …
+    PASS        ISSUER_SIGNATURE      Ed25519 signature valid for trusted key 8093b434077399d5
+    PASS        DISCLOSURE_POLICY     All mandatory and granted claims present, no extras
+    PASS        DISCLOSURE_INTEGRITY  2 of 2 disclosed claims match signed digests
+    PASS        EXPIRATION            Valid until …
+    PASS        REVOCATION            Not revoked
+    SIMULATED   BLOCKCHAIN_ANCHOR     Commitment matches a SIMULATED anchor — not recorded on Zcash
+  verified claims: {"fitForStudy":true,"holderName":"Aigerim Demo"}
+[5/7] Private medical information stays hidden
+  contains diagnosis/notes/dateOfBirth? no ✅
+  university requests private data → HTTP 403 FORBIDDEN
+[6/7] Altered credential is rejected (fitForStudy: true → false)
+  result: INVALID
+    FAIL        DISCLOSURE_INTEGRITY  Claim fitForStudy does not match the signed digest — value was altered
+[7/7] Student revokes access
+  university fetches presentation → HTTP 403 (Access grant has been revoked by the student.)
+  result: INVALID
+    FAIL        ACCESS_GRANT          Access grant was revoked by the student
+    SKIPPED     … (all other checks)
+```
+
+---
+
+## 3. Manual demo with curl
+
+Requires `curl` and `jq`. Each role keeps its own cookie jar.
+
+```bash
+API=http://localhost:3001/api
+O="Origin: http://localhost:5173"       # required on every POST (CSRF protection)
+J="Content-Type: application/json"
+PW=$(grep '^SEED_DEMO_PASSWORD=' .env | cut -d= -f2-)
+
+login() {  # login <email> <cookie-jar>
+  curl -s -c "$2" -X POST "$API/auth/login" -H "$O" -H "$J" \
+    -d "{\"email\":\"$1\",\"password\":\"$PW\"}" | jq -r '.data.user.role'
+}
+login clinic@medsec.demo     /tmp/clinic.jar      # → clinic
+login student@medsec.demo    /tmp/student.jar     # → student
+login university@medsec.demo /tmp/uni.jar         # → university
+```
+
+### Step 1 — clinic issues a credential
+
+```bash
+EXP=$(date -u -v+1y +%Y-%m-%dT%H:%M:%S.000Z 2>/dev/null || date -u -d '+1 year' +%Y-%m-%dT%H:%M:%S.000Z)
+CRED=$(curl -s -b /tmp/clinic.jar -X POST "$API/credentials" -H "$O" -H "$J" -d @- <<EOF | jq -r '.data.credential.id'
+{
+  "studentEmail": "student@medsec.demo",
+  "type": "MEDICAL_FITNESS_CERTIFICATE",
+  "expiresAt": "$EXP",
+  "claims": { "holderName": "Aigerim Demo", "dateOfBirth": "2007-03-14", "fitForStudy": true,
+              "vaccinationsUpToDate": true, "physicalActivityGroup": "special" },
+  "privateData": { "diagnosisCodes": ["J45.0"], "clinicalNotes": "Synthetic record.",
+                   "examiningPhysician": "Dr. Demo Physician" }
+}
+EOF
+)
+echo "$CRED"
+curl -s -b /tmp/clinic.jar "$API/credentials/$CRED" | jq '.data.credential | {status, commitment, signature, blockchain: .blockchain.status}'
+```
+
+Expected: `201`; `status: "active"`, 64-hex `commitment`, `signature.algorithm: "Ed25519"`, `blockchain: "not_registered"`. The response contains **no** private data.
+
+### Step 2 — register the commitment
+
+```bash
+curl -s -b /tmp/clinic.jar -X POST "$API/credentials/$CRED/anchor" -H "$O" -H "$J" -d '{}' | jq '.data.blockchain'
+# 202 → {"status":"submitted","mode":"zcash-testnet"|"simulation","txid":"…",…}
+curl -s -b /tmp/clinic.jar "$API/credentials/$CRED/anchor" | jq '.data.blockchain | {status, mode, confirmations}'
+# repeat until "confirmed" (testnet: roughly one block, ~75 s; simulator: ~3 s)
+```
+
+Only the commitment is sent to the blockchain service — no IDs, names or medical data.
+
+### Step 3 — student grants access
+
+```bash
+UNI=$(curl -s -b /tmp/student.jar "$API/organizations?type=university" \
+      | jq -r '.data.organizations[] | select(.name=="Demo Technical University") | .id')
+GRANT=$(curl -s -b /tmp/student.jar -X POST "$API/grants" -H "$O" -H "$J" \
+  -d "{\"credentialId\":\"$CRED\",\"universityId\":\"$UNI\",\"disclosedClaims\":[\"holderName\",\"fitForStudy\"],\"durationDays\":7}" \
+  | jq -r '.data.grant.id')
+echo "$GRANT"
+```
+
+Expected: `201`, grant `status: "active"`. Omitting `holderName` or `fitForStudy` → `400` (mandatory claims). A second identical grant → `409`.
+
+### Step 4 — university verifies
+
+```bash
+curl -s -b /tmp/uni.jar "$API/grants/$GRANT/presentation" | jq '.data.presentation' > /tmp/presentation.json
+jq '.disclosures' /tmp/presentation.json          # only holderName and fitForStudy
+jq '{presentation: .}' /tmp/presentation.json \
+  | curl -s -b /tmp/uni.jar -X POST "$API/verifications" -H "$O" -H "$J" -d @- \
+  | jq '.data.verification | {result, checks: [.checks[] | "\(.status) \(.name)"], verifiedClaims}'
+```
+
+Expected: `VALID` with real Zcash (all 7 checks `PASS`); `INDETERMINATE` with the simulator.
+
+### Step 5 — private data stays hidden
+
+```bash
+grep -Ec 'J45|Synthetic record|Physician|2007-03-14' /tmp/presentation.json    # → 0
+curl -s -b /tmp/uni.jar "$API/credentials/$CRED/private" | jq '.error.code'    # → "FORBIDDEN" (403)
+curl -s -b /tmp/student.jar "$API/credentials/$CRED/private" | jq '.data.integrity'   # → "PASS" (owner can read)
+```
+
+### Step 6 — altered credential is rejected
+
+```bash
+jq '{presentation: (.disclosures |= map(if .name=="fitForStudy" then .value=false else . end))}' /tmp/presentation.json \
+  | curl -s -b /tmp/uni.jar -X POST "$API/verifications" -H "$O" -H "$J" -d @- \
+  | jq '.data.verification | {result, failed: [.checks[] | select(.status=="FAIL") | .detail]}'
+# → {"result":"INVALID","failed":["Claim fitForStudy does not match the signed digest — value was altered"]}
+```
+
+Other tampering to try: change `.credential.payload.expiresAt` → `ISSUER_SIGNATURE: FAIL` and `BLOCKCHAIN_ANCHOR: FAIL`; delete a disclosure → `DISCLOSURE_POLICY: FAIL`.
+
+### Step 7 — student revokes access
+
+```bash
+curl -s -b /tmp/student.jar -X POST "$API/grants/$GRANT/revoke" -H "$O" -H "$J" -d '{}' | jq -r '.data.grant.status'   # → revoked
+curl -s -b /tmp/uni.jar "$API/grants/$GRANT/presentation" | jq '.error'      # → 403 FORBIDDEN, "...revoked by the student."
+jq '{presentation: .}' /tmp/presentation.json \
+  | curl -s -b /tmp/uni.jar -X POST "$API/verifications" -H "$O" -H "$J" -d @- | jq -r '.data.verification.result'   # → INVALID
+```
+
+### Extra checks
+
+```bash
+# Unauthorized university: other org cannot see the grant
+login university2@medsec.demo /tmp/uni2.jar
+curl -s -b /tmp/uni2.jar "$API/grants/$GRANT/presentation" | jq '.error.code'   # → "NOT_FOUND"
+
+# Student's access history
+curl -s -b /tmp/student.jar "$API/audit-logs?limit=10" | jq -r '.data.events[] | "\(.timestamp) \(.action) \(.outcome) \(.actor.organizationName // .actor.role // "-")"'
+
+# CSRF: POST without Origin is rejected
+curl -s -X POST "$API/auth/login" -H "$J" -d '{"email":"x@y.z","password":"x"}' | jq '.error.code'   # → "ORIGIN_NOT_ALLOWED"
+
+# Revoked credential (clinic)
+curl -s -b /tmp/clinic.jar -X POST "$API/credentials/$CRED/revoke" -H "$O" -H "$J" -d '{"reason":"ISSUED_IN_ERROR"}' | jq -r '.data.credential.status'  # → revoked
+```
+
+---
+
+## 4. Suggested 3-minute video outline (backend part)
+
+| Time | Show |
+|---|---|
+| 0:00–0:20 | Problem: universities need proof of medical fitness, not diagnoses |
+| 0:20–0:50 | Clinic issues credential; show commitment + Ed25519 signature |
+| 0:50–1:20 | Anchor on Zcash testnet; show txid and confirmation (real service) |
+| 1:20–1:50 | Student grants access to 2 of 5 claims for 7 days |
+| 1:50–2:15 | University verifies → `VALID`; presentation has no diagnoses; private endpoint → 403 |
+| 2:15–2:35 | Change `fitForStudy` → `INVALID` |
+| 2:35–3:00 | Student revokes → 403 + `INVALID`; access history |
+
+## 5. Reset
+
+```bash
+npm run db:init     # wipes the local DB and re-seeds (issuer key files are kept)
+```

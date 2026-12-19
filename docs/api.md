@@ -1,6 +1,6 @@
 # MedSec — Shared API Contract
 
-**Status:** v0.3 — approved by the team on 2026-12-19. Implementation in progress on `feature/api`.
+**Status:** v0.4 — approved by the team on 2026-12-19. Implementation in progress on `feature/api`.
 **Owner:** `feature/api` (backend). Changes to sections 5 (blockchain service) and 3 (crypto formats) must be agreed with `feature/zcash`; changes to request/response shapes must be agreed with `feature/ui`.
 
 > All data used by MedSec is **synthetic**. MedSec is a hackathon prototype. It is not production-ready and makes no claim of regulatory compliance (HIPAA, GDPR, Kazakhstan personal-data law, etc.).
@@ -77,7 +77,7 @@ Error:
 | 403 | `ORIGIN_NOT_ALLOWED` | State-changing request without an allowed `Origin` header (CSRF protection, §1.3) |
 | 404 | `NOT_FOUND` | Object does not exist **or** the caller is not allowed to see it (object-level access control never reveals existence) |
 | 409 | `CONFLICT` | Duplicate active grant, already revoked, already anchored, etc. `message` explains |
-| 415 | `UNSUPPORTED_MEDIA_TYPE` | Missing `Content-Type: application/json` |
+| 415 | `UNSUPPORTED_MEDIA_TYPE` | Missing `Content-Type: application/json`, unsupported charset, or unsupported `Content-Encoding` |
 | 429 | `RATE_LIMITED` | Too many login attempts |
 | 502 | `BLOCKCHAIN_ERROR` | Blockchain service answered with an error |
 | 503 | `BLOCKCHAIN_UNAVAILABLE` | Blockchain service unreachable / timed out / not configured |
@@ -299,6 +299,7 @@ Self-contained and verifiable offline with the issuer's public key (§4.8). Cont
   1. `"INVALID"` — any check is `FAIL`.
   2. `"INDETERMINATE"` — no `FAIL`, but at least one check is `UNAVAILABLE` or `SIMULATED` (blockchain service down, anchor unconfirmed, or anchor only simulated). **Never shown as valid.**
   3. `"VALID"` — every check is `PASS`.
+  - `SKIPPED` only appears after `ACCESS_GRANT: FAIL` (so the result is already `INVALID`); defensively it is treated like `UNAVAILABLE`.
 - `blockchain.mode` is always echoed so the UI can label simulated results.
 - `verifiedClaims` is `null` unless `ISSUER_SIGNATURE`, `DISCLOSURE_POLICY`, and `DISCLOSURE_INTEGRITY` all `PASS`.
 - If `ACCESS_GRANT` fails, all remaining checks are `SKIPPED`, `verifiedClaims` is `null`, and nothing about the credential is returned.
@@ -565,7 +566,7 @@ Decrypted private medical data. Issuing clinic members and the subject student o
 { "reason": "ISSUED_IN_ERROR" }
 ```
 
-Issuing clinic only. `200` → updated `Credential`. `409` if already revoked. All grants for this credential then fail verification at the `REVOCATION` check.
+Issuing clinic only. `200` → `{ "data": { "credential": Credential } }`. `409` if already revoked. All grants for this credential then fail verification at the `REVOCATION` check.
 
 ### 4.4 Blockchain anchoring
 
@@ -574,7 +575,7 @@ Issuing clinic only. `200` → updated `Credential`. `409` if already revoked. A
 No body (send `{}`). Issuing clinic only. Backend sends **only** `commitment` to the blockchain service (§5.2).
 
 - `202` → `{ "data": { "blockchain": BlockchainAnchor } }` with `status: "submitted"`.
-- `409` if already `submitted`/`confirmed`. A `failed` anchor may be retried.
+- `409` if already `submitted`/`confirmed`, if another anchor request for the same credential is in progress, or if the credential is revoked. A `failed` anchor may be retried.
 - `503 BLOCKCHAIN_UNAVAILABLE` / `502 BLOCKCHAIN_ERROR` — credential stays `not_registered`/`failed`; nothing is faked.
 
 #### `GET /api/credentials/:id/anchor` 🏥🎓 — refresh anchor status
@@ -622,7 +623,7 @@ Query: `?status=active|expired|revoked`. `200` → `{ "data": { "grants": Access
 
 #### `POST /api/grants/:id/revoke` 🎓
 
-Body `{}`. Owner only. `200` → updated `AccessGrant`. `409` if not active. Effective immediately for every later request (§6): subsequent presentation fetches return `403` and verifications return `INVALID` (`ACCESS_GRANT: FAIL`). Data the university already received cannot be recalled (§6).
+Body `{}`. Owner only. `200` → `{ "data": { "grant": AccessGrant } }`. `409` if not active. Effective immediately for every later request (§6): subsequent presentation fetches return `403` and verifications return `INVALID` (`ACCESS_GRANT: FAIL`). Data the university already received cannot be recalled (§6).
 
 #### `GET /api/grants/:id/presentation` 🏛
 
@@ -669,7 +670,12 @@ The txid used for check 7 comes from the backend's own `blockchain_records` tabl
 
 **Tamper demo:** change any disclosed value (e.g. `physicalActivityGroup: "special"` → `"main"`) → `DISCLOSURE_INTEGRITY: FAIL`; change any payload field (e.g. `expiresAt`) → `ISSUER_SIGNATURE: FAIL`; delete a disclosure → `DISCLOSURE_POLICY: FAIL`. In all cases `result: "INVALID"`.
 
-Malformed presentations (wrong shape/types) → `400 VALIDATION_ERROR`; nothing is recorded as a verification.
+Two kinds of bad input are distinguished:
+
+- **Malformed envelope** (missing/extra top-level fields, wrong `format`, non-UUID `grantId`, wrong types in `signature` or `disclosures[]` entries) → `400 VALIDATION_ERROR`; nothing is recorded.
+- **Bad content inside a well-formed envelope** (malformed signed payload, wrong claim value type, unknown claim name) → `200` with `result: "INVALID"` and the failing check; recorded in history. This is what tampering looks like, so it is reported as a verification outcome.
+
+**Ordering guarantee:** the blockchain lookup (the only slow, asynchronous step) runs first; consent (`ACCESS_GRANT`) and `REVOCATION` are then evaluated from a fresh DB read in the same synchronous step that produces the result. A grant or credential revoked while a verification is in flight is therefore always observed. The blockchain service is not contacted at all if the grant is already invalid.
 
 #### `GET /api/verifications` 🏛
 
@@ -698,7 +704,7 @@ Allows independent, offline signature verification of a presentation.
 
 Scope by role:
 - student: events concerning their own credentials and grants (e.g. *"Demo Technical University fetched your presentation at 10:14"*);
-- clinic: events concerning credentials issued by their organization;
+- clinic: events performed by **its own staff** only (issuance, revocation, private-data views, anchoring). The clinic does **not** see grants, presentation accesses or verifications — it must not learn where a student applied;
 - university: events performed by their organization.
 
 Query: `?limit=1..200` (default 50).
@@ -720,6 +726,8 @@ Query: `?limit=1..200` (default 50).
   }
 }
 ```
+
+`actor` is `null` for anonymous events (e.g. `LOGIN_FAILURE` with an unknown email).
 
 `action`: `LOGIN_SUCCESS | LOGIN_FAILURE | LOGOUT | CREDENTIAL_ISSUED | CREDENTIAL_REVOKED | PRIVATE_DATA_VIEWED | ANCHOR_REQUESTED | ANCHOR_STATUS_CHECKED | GRANT_CREATED | GRANT_REVOKED | PRESENTATION_ACCESSED | VERIFICATION_PERFORMED | ACCESS_DENIED`
 
@@ -789,6 +797,7 @@ Errors: `400 { "error": { "code": "INVALID_COMMITMENT", "message": "..." } }`, `
 - `status`: `"pending" | "confirmed" | "not_found"`.
 - `commitment`: parsed from the memo if it matches `^MEDSEC1:[0-9a-f]{64}$`, else `null`.
 - The **backend** compares `commitment` with its stored value; the service does not decide validity.
+- `txid` in the response must equal the requested txid; otherwise the backend treats the answer as `FAIL` (`TXID_MISMATCH`).
 
 ### 5.4 Questions for `feature/zcash`
 
@@ -856,3 +865,4 @@ The demo password is set by `SEED_DEMO_PASSWORD` in the local `.env` (see `backe
 | 0.1 | 2026-12-19 | Initial draft for team review |
 | 0.2 | 2026-12-19 | Team approval. Added: exact canonical JSON rules + test vector (§3.1), trusted issuer key registry (§3.8), mandatory-claim disclosure policy and `DISCLOSURE_POLICY` check (§2.3, §4.7), `SIMULATED` check status — simulation can never be `VALID` (§2.5, §2.8), Origin validation and hardened session cookie (§1.3), consent/revocation semantics and non-erasure of disclosed data (§6) |
 | 0.3 | 2026-12-19 | Clarified: verification history never contains claim values (§4.7); presentations are served for revoked/expired credentials so verification can report the reason (§4.6). No breaking changes. |
+| 0.4 | 2026-12-19 | Security review: revocation during in-flight verification is observed (§4.7 ordering guarantee); concurrent anchor requests → 409 (§4.4); clinic audit scope narrowed to its own staff's actions (§4.9); txid binding (§5.3); 400 vs INVALID distinction for presentations (§4.7); 415 for bad charset/encoding; revoke response shapes spelled out. |

@@ -8,7 +8,13 @@ import {
   BlockchainUnavailableError,
   type AnchorStatusResult,
 } from "./blockchain-client.js";
-import { getBlockchainRow, getCredentialForViewer, serializeAnchor, type BlockchainRow } from "./credentials.js";
+import {
+  getBlockchainRow,
+  getCredentialForViewer,
+  serializeAnchor,
+  type BlockchainRow,
+  type CredentialRow,
+} from "./credentials.js";
 
 /**
  * Zcash anchoring of credential commitments (docs/api.md §4.4, §5).
@@ -40,6 +46,14 @@ export function evaluateOnChain(
   expectedCommitment: string,
   now: Date,
 ): OnChainEvaluation {
+  if (result.txid !== record.txid) {
+    return {
+      check: "FAIL",
+      detail: "Blockchain service answered for a different transaction",
+      recordStatus: "failed",
+      errorCode: "TXID_MISMATCH",
+    };
+  }
   if (result.mode !== record.mode) {
     return {
       check: "FAIL",
@@ -101,8 +115,9 @@ export function saveEvaluation(db: DB, record: BlockchainRow, result: AnchorStat
     `UPDATE blockchain_records
         SET status = $status, confirmations = $conf, block_height = $height, block_time = $time,
             explorer_url = COALESCE($explorer, explorer_url), error_code = $err, last_checked_at = $now
-      WHERE credential_id = $id`,
+      WHERE credential_id = $id AND txid = $txid`,
     {
+      txid: record.txid,
       status: ev.recordStatus,
       conf: result.confirmations ?? null,
       height: result.blockHeight ?? null,
@@ -114,6 +129,13 @@ export function saveEvaluation(db: DB, record: BlockchainRow, result: AnchorStat
     },
   );
 }
+
+/**
+ * Credentials with an anchor request currently in flight. The "already anchored" check and
+ * the DB write are separated by a network call, so without this lock two concurrent requests
+ * could both broadcast a transaction (real fees on Zcash). Single process → in-memory set suffices.
+ */
+const anchorsInFlight = new Set<string>();
 
 function toAppError(err: unknown): AppError {
   if (err instanceof BlockchainUnavailableError) {
@@ -127,11 +149,22 @@ function toAppError(err: unknown): AppError {
 
 /** POST /api/credentials/:id/anchor — clinic of the issuing organization. */
 export async function requestAnchor(deps: AppDeps, user: AuthUser, credentialId: string) {
-  const { db, clock, blockchain } = deps;
+  const { db } = deps;
   const cred = getCredentialForViewer(db, credentialId, user);
   if (cred.revoked_at) throw conflict("A revoked credential cannot be anchored.");
   const existing = getBlockchainRow(db, cred.id);
   if (existing && existing.status !== "failed") throw conflict(`Credential is already anchored (${existing.status}).`);
+  if (anchorsInFlight.has(cred.id)) throw conflict("An anchor request for this credential is already in progress.");
+  anchorsInFlight.add(cred.id);
+  try {
+    return await submitAnchor(deps, user, cred);
+  } finally {
+    anchorsInFlight.delete(cred.id);
+  }
+}
+
+async function submitAnchor(deps: AppDeps, user: AuthUser, cred: CredentialRow) {
+  const { db, clock, blockchain } = deps;
 
   const auditBase = {
     actor: user,

@@ -43,6 +43,9 @@ export function verifyPayloadSignature(payload: unknown, signatureB64Url: string
   try {
     const key = createPublicKey(publicKeyPem);
     if (key.asymmetricKeyType !== "ed25519") return false;
+    // Exactly 64 bytes in unpadded base64url (86 chars) — rejects junk characters and
+    // alternative encodings so every signature has a single valid string form.
+    if (!/^[A-Za-z0-9_-]{85}[AQgw]$/.test(signatureB64Url)) return false;
     const sig = Buffer.from(signatureB64Url, "base64url");
     if (sig.length !== 64) return false;
     return verify(null, canonicalBytes(payload), key, sig);

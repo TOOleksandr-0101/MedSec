@@ -23,6 +23,11 @@ wallet.dat
 *.db-journal
 *.db-wal
 *.db-shm
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite3-wal
+*.sqlite3-shm
+backend/data/
 
 # --- Node.js ---
 node_modules/

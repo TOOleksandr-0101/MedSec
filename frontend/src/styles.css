@@ -1303,11 +1303,13 @@ nav a:hover {
 }
 @media (max-width: 760px) {
   .sidebar {
+    visibility: hidden;
     transform: translateX(-100%);
     transition: transform 0.2s;
     width: 254px;
   }
   .sidebar.open {
+    visibility: visible;
     transform: translateX(0);
   }
   .workspace-main {

@@ -340,7 +340,7 @@ npm test              # adds the real-backend DOM integration test
 npx playwright test   # Chrome; the real-testnet scenario runs only with MEDSEC_REAL_TESTNET=1
 ```
 
-**Results on the combined branches** (QA, VERIFIED 2026-12-20, Node 26.13, macOS):
+**Results on the combined branches** (QA, VERIFIED 2026-12-20, Node 26.13, macOS; `feature/zcash` `2280fe9` only adds documentation to the tested `c7ac43c`):
 - disposable local merge `aee8fc8` of `feature/zcash` `c7ac43c` (which contains `feature/api` `2f2949a`) and `feature/ui` `91d71aa`;
 - isolated database, keys and secrets; simulator only.
 
@@ -354,6 +354,12 @@ npx playwright test   # Chrome; the real-testnet scenario runs only with MEDSEC_
 | Frontend `typecheck`, `build`, `npm audit` | ✓ | — | — | 0 errors, build OK, 0 vulnerabilities |
 | Playwright (Chrome, simulator) | 2 | 0 | 1 | desktop workflow + mobile; real-testnet scenario skipped |
 | Browser network privacy capture (QA-only spec) | 1 | 0 | 0 | no private data in 27 API responses outside the holder's own `/private` view |
+
+**How to read the numbers:**
+- **Automated tests defined in the repository:** 110 backend (Vitest), 20 blockchain (`node:test`), 41 frontend (Vitest), and 3 Playwright scenarios.
+- **Of the 171 Vitest/`node:test` tests**, 170 passed and 1 was skipped. The skipped one is the opt-in genuine Zcash e2e test, which broadcasts a transaction.
+- **Playwright:** the 2 simulator scenarios passed. The real-testnet scenario was skipped here; it was run by the team (§3).
+- **The network privacy capture** was an additional QA-only Playwright spec. It is not part of the repository and is not counted above.
 
 **Genuine Zcash acceptance** (`npm run test:zcash`, which broadcasts a transaction): 1/1 passed on 2026-12-20 (DOCUMENTED BY TEAM, see §3). QA did **not** re-run it, because it spends testnet funds.
 
@@ -410,7 +416,7 @@ Three-minute video plan, with timings, expected states and the honest strategy f
   - integration QA (code review, debugging, test design, isolated test runs);
   - the frontend review comments on PR #2.
 - **Frontend code, styling and tests:** created with OpenAI Codex under the frontend developer's direction (per [`frontend/README.md`](frontend/README.md)).
-- **Blockchain service:** **PENDING:** the blockchain developer must state whether and how AI tools were used.
+- **Blockchain service, wallet adapter integration, tests, validation tooling and documentation:** significant parts were developed with OpenAI Codex under team direction. Codex also assisted with debugging, executing checks and summarizing evidence (per [`blockchain/README.md`](blockchain/README.md)).
 - **Human responsibilities:**
   - architecture and scope decisions;
   - running and approving tests;

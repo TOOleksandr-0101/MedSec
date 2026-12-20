@@ -156,7 +156,7 @@ The invariants were confirmed by tests and live runs (VERIFIED). None of the fol
 | **Use of Zcash (25%)** | §4 | Two genuine shielded testnet transactions; memo read-back and comparison; durable anti-duplicate reservations; read-only mode; inclusion publicly checkable | One lightwalletd source; memo match is team-documented; trust in the service | **4** |
 | **Usefulness & Creativity (20%)** | `docs/PRODUCT.md` | Real admission use case; field-level, time-limited, revocable consent; shielded commitment avoids public hash targets | No user validation; not ZK | **4** |
 | **Privacy & Security (15%)** | §3, §5, B1 report | Server-side authorization and ownership; Ed25519, salted digests, AES-GCM; network capture clean; adversarial review | Keys on disk, no rotation; central trust; metadata | **4** |
-| **Code & Documentation (10%)** | README, `docs/api.md`, QA, DEFENSE, DEMO, PRODUCT | 170+ automated tests across 3 parts; contract; reproducible simulator setup; honest evidence labels | Team names and license missing (README requirement), unresolved | **4** (3 if names/license stay missing) |
+| **Code & Documentation (10%)** | README, `docs/api.md`, QA, DEFENSE, DEMO, PRODUCT | 171 automated Vitest/node tests across 3 parts (170 passed, 1 opt-in skipped) + 3 Playwright scenarios; contract; reproducible simulator setup; honest evidence labels | Team names and license missing (README requirement), unresolved | **4** (3 if names/license stay missing) |
 
 ## 9. Final submission checklist
 
@@ -176,7 +176,7 @@ Owners: **TL** = team lead, **BE** = backend, **FE** = frontend, **BC** = blockc
 | | `docs/PRODUCT.md`, `docs/api.md`, install + simulator + genuine setup | ✅ | BE |
 | | Team member names in README | ❌ **PENDING** | TL |
 | | License decision (official README checklist includes it) | ❌ **PENDING** | TL |
-| | AI disclosure: blockchain part | ❌ **PENDING** | BC |
+| | AI disclosure: blockchain part | ✅ added in `2280fe9` (OpenAI Codex) | BC |
 | | Dependency attribution | ✅ | BE |
 | Functionality | Backend/frontend/blockchain tests, typecheck, build | ✅ VERIFIED on combined branches; ⏳ on final `main` | BE |
 | | Clinic / student / university workflows, selective disclosure, tamper, revocation | ✅ VERIFIED (simulator) | — |
@@ -196,7 +196,6 @@ Owners: **TL** = team lead, **BE** = backend, **FE** = frontend, **BC** = blockc
 | HIGH | Team member names missing in README | Yes, per the official README checklist |
 | HIGH | License not chosen | Yes, the README checklist has a license section (stating "not chosen" is honest but incomplete) |
 | HIGH | Video not recorded | **Yes** |
-| MEDIUM | Blockchain AI disclosure missing | Required by the AI rules ("disclose significant AI-generated code") |
 | MEDIUM | Final `main` not re-tested | No, but strongly recommended |
 | LOW | Node 22.13 exact run; alternative zcashd adapter not live-tested; one lightwalletd source | No: acceptable prototype limitations |
 

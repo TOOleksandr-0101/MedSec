@@ -1,10 +1,11 @@
 # MedSec B2 on macOS Apple Silicon
 
 The light adapter uses the ZODL SDK 8.2.1 and testnet.zec.rocks over TLS.
-The funded test wallet has synced on NU8 and the backend client has read a
-confirmed faucet transaction. Its commitment was null as expected. The
-unsigned self-transfer was checked. Signing, broadcast, anchored memo
-read-back, latency and the real backend verdict remain unverified.
+The live B2 run confirmed a shielded self-transfer and verified the
+MEDSEC1 memo. The backend returned VALID and BLOCKCHAIN_ANCHOR PASS.
+See [TESTNET_EVIDENCE.md](../TESTNET_EVIDENCE.md) for measurements, limits and
+the persistent demo startup. The acceptance command below creates another
+transaction and cannot populate the persistent backend.
 
 ## Wallet operator
 
@@ -30,7 +31,7 @@ A fresh wallet can receive TAZ at the address printed by
 With spendable Ironwood funds after three confirmations, `node check.mjs`
 validates a real unsigned proposal and uses mocks for signing and broadcast.
 
-## Coordinated acceptance
+## Historical B2 acceptance procedure (only repeat with separate authorization)
 
 One operator runs the service and backend on the **same Mac**. Stop the
 read-only process before starting the approved run. Only after wallet-owner

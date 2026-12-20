@@ -174,8 +174,8 @@ Owners: **TL** = team lead, **BE** = backend, **FE** = frontend, **BC** = blockc
 | | No real patient information | ✅ synthetic only | — |
 | Documentation | README (template sections, diagrams, 7 checks, visibility table, evidence, tests, limitations) | ✅ | BE |
 | | `docs/PRODUCT.md`, `docs/api.md`, install + simulator + genuine setup | ✅ | BE |
-| | Team member names in README | ❌ **PENDING** | TL |
-| | License decision (official README checklist includes it) | ❌ **PENDING** | TL |
+| | Team member names in README | ✅ confirmed by team lead (D2) | TL |
+| | License decision | ✅ MIT, root `LICENSE` (D2) | TL |
 | | AI disclosure: blockchain part | ✅ added in `2280fe9` (OpenAI Codex) | BC |
 | | Dependency attribution | ✅ | BE |
 | Functionality | Backend/frontend/blockchain tests, typecheck, build | ✅ VERIFIED on combined branches; ⏳ on final `main` | BE |
@@ -193,8 +193,6 @@ Owners: **TL** = team lead, **BE** = backend, **FE** = frontend, **BC** = blockc
 | Severity | Item | Blocks submission? |
 |---|---|---|
 | CRITICAL | PRs not merged; final `main` SHA not available | **Yes**: the form needs a commit from the default branch |
-| HIGH | Team member names missing in README | Yes, per the official README checklist |
-| HIGH | License not chosen | Yes, the README checklist has a license section (stating "not chosen" is honest but incomplete) |
 | HIGH | Video not recorded | **Yes** |
 | MEDIUM | Final `main` not re-tested | No, but strongly recommended |
 | LOW | Node 22.13 exact run; alternative zcashd adapter not live-tested; one lightwalletd source | No: acceptable prototype limitations |

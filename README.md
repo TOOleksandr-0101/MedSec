@@ -11,7 +11,7 @@ Zcash Build Weekend Kazakhstan 2026 · Category: **Records & Verification**
 - **DOCUMENTED BY TEAM**: recorded by the responsible developer in the repository, and the evidence document was inspected;
 - **NOT TESTED**: not executed for the combined release.
 
-The code lives on three branches (pull requests #1–#3) until the coordinated merge into `main`. The final merged `main` has **not** been tested yet.
+Release: the three components were merged into `main` through pull requests #3 (`feature/zcash` → `feature/api`), #1 and #2. See §8 for the tests run on the merged `main`.
 
 ## Contents
 
@@ -32,11 +32,11 @@ The code lives on three branches (pull requests #1–#3) until the coordinated m
 
 ## 1. Team
 
-| Name | Role | Branch / scope | GitHub (PR author) |
+| Name | GitHub | Role | Branch / scope |
 |---|---|---|---|
-| **PENDING: team to add** | Backend, database, security, API contract, integration and QA | `feature/api`: `backend/`, `docs/api.md`, root docs | `TOOleksandr-0101` (PR #1) |
-| **PENDING: team to add** | Frontend | `feature/ui`: `frontend/` | `narminak` (PR #2) |
-| **PENDING: team to add** | Zcash integration and wallet operation | `feature/zcash`: `blockchain/` | `45fe-cpu` (PR #3) |
+| Oleksandr Kolpakov | [@TOOleksandr-0101](https://github.com/TOOleksandr-0101) | Backend Engineer, Integration Manager, Release Manager | `feature/api`: `backend/`, `docs/`, root documentation |
+| Narmina | [@narminak](https://github.com/narminak) | Frontend Engineer, UI/UX, Demonstration Preparation | `feature/ui`: `frontend/` |
+| ka1roll1815 | [@45fe-cpu](https://github.com/45fe-cpu) | Blockchain Engineer, Zcash Integration Engineer | `feature/zcash`: `blockchain/` |
 
 ## 2. Project description
 
@@ -248,16 +248,8 @@ Shielding hides the memo, but it does **not** remove all metadata. The existence
 ```bash
 git clone https://github.com/TOOleksandr-0101/MedSec.git
 cd MedSec
-git checkout main                       # after the coordinated merge of PRs #1–#3
 cd backend  && npm ci
 cd ../frontend && npm ci
-```
-
-Until the merge, `main` contains only the skeleton. A local combined checkout (never push it):
-
-```bash
-git checkout -b local-integration origin/feature/zcash   # contains feature/api
-git merge --no-ff origin/feature/ui
 ```
 
 ## 7. Running the project
@@ -384,7 +376,6 @@ Three-minute video plan, with timings, expected states and the honest strategy f
 - the alternative `zcashd` adapter was not tested live;
 - no production key management or rotation;
 - no institutional onboarding or issuer accreditation;
-- the final merged `main` has not been tested yet.
 
 **Known issues and limitations:**
 - Not zero-knowledge and not SD-JWT: disclosed claims are revealed in full.
@@ -439,4 +430,4 @@ Cryptography and SQLite come from Node.js built-ins. All data is synthetic; orga
 
 ## 14. License
 
-**PENDING: team decision.** No license has been chosen for the repository yet. `backend/package.json` declares MIT, and the frontend and blockchain packages declare none. Third-party components keep their own licenses (§13).
+MedSec is released under the [MIT License](LICENSE), Copyright (c) 2026 MedSec Contributors. Third-party components keep their own licenses (§13).

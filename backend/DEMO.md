@@ -234,56 +234,45 @@ curl -s -b /tmp/clinic.jar -X POST "$API/credentials/$CRED/revoke" -H "$O" -H "$
 
 ---
 
-## 4. Three-minute video plan (browser UI, all three services)
+## 4. Three-minute video plan (browser UI, genuine Zcash testnet)
 
-**Hard limit: 3:00.** Record in the browser at `http://localhost:5173`. Use three browser profiles or windows (clinic, student, university) that are already logged in, so no time is spent typing passwords. The terminal running `npm run demo` is optional backup evidence only.
+**Hard limit: 3:00** (official rule). Record in the browser at `http://localhost:5173` on the team's **prepared demo machine**, following [`blockchain/DEMO_HANDOFF.md`](../blockchain/DEMO_HANDOFF.md):
+- run the read-only preflight first;
+- the bridge must start in **read-only** mode;
+- the header must show `Zcash testnet`.
 
-**Status: PENDING genuine Zcash.** Scenes 2 and 4 are only valid for the final video with the real `blockchain/` service (`mode: "zcash-testnet"`). With the simulator, the UI shows `SIMULATED — not on Zcash` and the result is amber `INDETERMINATE`. Such a recording must say so and must not be presented as Zcash.
+**No new transaction is broadcast for the video.**
+- Blockchain evidence comes from the **persistent synthetic demo credential**, anchored earlier on 2026-12-20 in txid `9184a744…0673`, block 4765836 (DOCUMENTED BY TEAM; inclusion VERIFIED on a public testnet explorer).
+- Say so in the narration. Never present it as broadcast live.
+- A newly issued credential in scene 2 stays `not_registered`. Do **not** press "Register commitment" on camera unless the wallet owner has explicitly authorized a new transaction.
 
-**Accounts** (synthetic; password = `SEED_DEMO_PASSWORD`): `clinic@medsec.demo`, `student@medsec.demo`, `university@medsec.demo`. `university2@medsec.demo` is optional, for the unauthorized-university check.
+**Accounts** (synthetic, from the prepared demo profile): clinic, student and university demo accounts. Log in **before** recording; do not show the password.
 
-**Synthetic credential data** (type it in the clinic's "Issue credential" dialog):
+**Do not show:**
+- passwords, session cookies or DevTools Network panels with cookies;
+- `.env` files, terminals with tokens, wallet balances or keys;
+- the credential UUID in URLs (`DEMO_HANDOFF.md`, "Presentation and recovery").
 
-| Field | Value |
-|---|---|
-| Full name | `Aigerim Demo` |
-| Date of birth | `2007-03-14` |
-| Fitness for study | Yes |
-| Vaccinations | Yes |
-| Physical activity group | main |
-| Diagnosis codes (private) | `J45.0` |
-| Clinical notes (private) | `Mild intermittent asthma, controlled. Synthetic record.` |
-| Examining physician (private) | `Dr. Demo Physician` |
-
-| # | Time | Scene | Expected UI state | Expected API / result |
+| # | Time | Scene | What is live | Expected UI / result |
 |---|---|---|---|---|
-| 1 | 0:00–0:25 | Problem in one sentence. The **clinic** clicks "Issue credential" and fills the form | New card "Aigerim Demo", status active. "View credential" → "Signature and commitment" shows `Ed25519 · Key …` and the commitment hash | `POST /api/credentials` → `201`, `blockchain.status: not_registered` |
-| 2 | 0:25–0:55 | Clinic clicks "Register commitment" | Header and anchor box show `Zcash testnet`; `submitted` → `confirmed`; txid and an HTTPS explorer link | `POST …/anchor` → `202` `zcash-testnet`; later `GET …/anchor` → `confirmed`, confirmations ≥ 1 |
-| 3 | 0:55–1:20 | **Student**: "Share access" → Demo Technical University; full name + fitness (locked, mandatory); duration 7 days → "Grant access" | Permission listed as active, with its expiry date | `POST /api/grants` → `201` |
-| 4 | 1:20–1:50 | **University**: "Review & verify" → "Verify credential" | Green **VALID** banner; 7 checks PASS including `BLOCKCHAIN_ANCHOR` | `POST /api/verifications` → `result: "VALID"` |
-| 5 | 1:50–2:05 | Point out what the university sees | Only full name and fitness; no date of birth, no diagnoses, no notes | presentation contains 2 disclosures; `GET …/private` as university → `403` |
-| 6 | 2:05–2:25 | University: "Test modified credential" (flips fitness locally) | Red **INVALID**; `DISCLOSURE INTEGRITY: FAIL` | `result: "INVALID"` |
-| 7 | 2:25–2:45 | **Student**: Access permissions → "Revoke access" → "Confirm revocation" | Permission shows `revoked`; the university dialog shows "Access is no longer available." within ~15 s | `POST /api/grants/:id/revoke` → `200` |
-| 8 | 2:45–3:00 | University tries again; student opens "Access history" | No claims and no verify button. History lists issuance, grant, access, verification, revocation | presentation → `403`; re-verification of an old copy → `INVALID` (`ACCESS_GRANT: FAIL`) |
+| 1 | 0:00–0:20 | Problem and value: admission needs proof of fitness, not diagnoses | narration (+ title card) | — |
+| 2 | 0:20–0:45 | **Clinic** issues a new synthetic credential ("Issue credential"), opens "View credential" → "Signature and commitment" | **live** | card created; `Ed25519 · Key …`; commitment hash; status `not_registered` |
+| 3 | 0:45–1:10 | **Clinic** opens the **persistent demo credential**: anchor box with `zcash-testnet`, txid, confirmations; optionally the txid on a public testnet explorer (shows a shielded tx, not the memo) | live UI, **pre-recorded registration** (say "anchored earlier today") | `confirmed`, ≥ 1 confirmation |
+| 4 | 1:10–1:40 | **Student** shows the share dialog: full name + fitness locked as mandatory, other claims optional, duration in days. Reuse the active grant for Demo Technical University (DEMO_HANDOFF: do not create or revoke grants during preflight) | live | permission active with expiry date |
+| 5 | 1:40–2:10 | **University**: "Review & verify" → "Verify credential" on the persistent credential | **live verification** against the read-only service | green **VALID**; 7 checks PASS incl. `BLOCKCHAIN_ANCHOR` ("Commitment found in Zcash testnet transaction, N confirmation(s)"); no date of birth, diagnoses or notes visible |
+| 6 | 2:10–2:30 | University: "Test modified credential" | live | red **INVALID**, `DISCLOSURE INTEGRITY: FAIL` |
+| 7 | 2:30–2:45 | **Student** revokes the grant ("Revoke access" → "Confirm revocation") | live | university view: "Access is no longer available." |
+| 8 | 2:45–3:00 | Summary: diagnoses never leave clinic and student; only a commitment in an encrypted memo goes on-chain; not ZK, revocation cannot erase disclosed data | narration | — |
+
+**Grant handling.** Revoking in scene 7 ends the persistent grant. Before any re-recording, the student must create a new grant for the university. That is a normal student action and needs no transaction. Coordinate with the frontend developer; the DEMO_HANDOFF rule about not touching grants applies to the preflight only.
+
+**Backup if testnet or the bridge is unavailable:**
+1. Stop and re-run the preflight. Never attach a txid manually and never substitute the simulator as Zcash.
+2. If it cannot be fixed in time, record scenes 2, 4, 6 and 7 with the simulator. The UI shows `SIMULATED — not on Zcash` and amber `INDETERMINATE`; say so explicitly.
+3. Show the genuine evidence separately as **recorded evidence**: the two txids on a public testnet explorer plus `blockchain/TESTNET_EVIDENCE.md`. Label it "earlier verified run, not live".
 
 **Blockchain evidence to show** (real service only): the txid, the confirmation count and the network label in the anchor box, and `BLOCKCHAIN_ANCHOR: PASS` with its detail ("Commitment found in Zcash testnet transaction, N confirmation(s)"). The evidence is the service reading back the memo commitment and the backend comparing it with the hash of the presented payload. An explorer page only proves that a transaction exists; it cannot show a shielded memo.
 
-**If testnet confirmation is slow** (honest strategy, see §0):
-
-1. Before recording, anchor one synthetic credential and wait until it is `confirmed`.
-2. In the video, show scenes 1–2 live on a new credential (it may stay `submitted`).
-3. Say explicitly: *"this second credential was anchored earlier today; the new one is still waiting for a block."*
-4. Run scenes 3–8 on the earlier credential.
-
-Never present the earlier transaction as broadcast live, never edit the confirmation count, and never present simulated output as Zcash.
-
-**Before recording:**
-- `npm run db:init` for a clean history;
-- all 3 services healthy (header shows `Zcash testnet`);
-- browser at `http://localhost:5173` (not `127.0.0.1` unless it is in `ALLOWED_ORIGINS`);
-- close DevTools unless scene 5 shows the Network tab.
-
-The UI-specific recovery steps are in §5.
 
 ## 5. Recovery steps for common demo failures
 

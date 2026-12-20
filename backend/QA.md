@@ -113,7 +113,7 @@ Start all three services (frontend `:5173`, backend `:3001`, blockchain `:4000`)
 8. The student revokes; the university's re-verification gives `INVALID`, presentation `403`.
 9. Log out, then press Back: the API returns `401` and the UI returns to login.
 
-## 6. Real Zcash procedure (PENDING until `feature/zcash` is ready)
+## 6. Real Zcash procedure (executed by the team on 2026-12-20; see `blockchain/TESTNET_EVIDENCE.md`. Requires wallet-owner authorization)
 
 1. The blockchain developer starts the service on testnet with a funded testnet wallet, using the same `BLOCKCHAIN_SERVICE_TOKEN`.
 2. `curl -s -H "X-Service-Token: $TOKEN" localhost:4000/health` must report `mode: "zcash-testnet"`.
@@ -134,18 +134,18 @@ An explorer lookup only shows that the transaction exists. It cannot show a shie
 
 ## 7. Integration acceptance checklist
 
-Status as of Phase B1 (`9c5bd7a` + `744a16f`); evidence and tested SHAs are in [`INTEGRATION_READINESS.md`](INTEGRATION_READINESS.md) §9.
+Status as of Phase D1 (2026-12-20; combined `2f2949a` + `91d71aa` + `c7ac43c`). Tested SHAs, evidence classes (VERIFIED / DOCUMENTED BY TEAM) and limitations are in [`INTEGRATION_READINESS.md`](INTEGRATION_READINESS.md) §7.
 
 | # | Criterion | Status now |
 |---|---|---|
-| 1 | Backend tests, typecheck and audit clean on the PR head | PASS (Node 22.13 NOT RUN) |
-| 2 | Clean install from a fresh clone; health `200` | PASS |
-| 3 | Frontend uses the Vite proxy; login cookie works in the browser | PASS |
-| 4 | All three role flows work in the UI | SIMULATED |
-| 5 | UI renders `VALID` / `INVALID` / `INDETERMINATE` and the `SIMULATED` label per handoff rules | SIMULATED (live `VALID` needs Zcash) |
-| 6 | Blockchain service implements §5 (health, anchors, read-back, token, same txid) | BLOCKED (no `feature/zcash`) |
-| 7 | `npm run test:zcash` passes on testnet | BLOCKED |
-| 8 | Measured submit latency < `BLOCKCHAIN_ANCHOR_TIMEOUT_MS` with margin | BLOCKED |
-| 9 | Full 7-step demo through the browser with real Zcash → `VALID`, then `INVALID` ×2 | BLOCKED |
-| 10 | Privacy checks in the browser Network tab | SIMULATED (automated capture clean) |
-| 11 | Final submission audit (secrets, README, commit SHA) | PENDING (scans clean; final SHA, names, license, video pending) |
+| 1 | Backend tests, typecheck and audit clean on the PR head | VERIFIED PASS (Node 22.13 exactly: NOT RUN) |
+| 2 | Clean install from a fresh clone; health `200` | VERIFIED PASS |
+| 3 | Frontend uses the Vite proxy; login cookie works in the browser | VERIFIED PASS |
+| 4 | All three role flows work in the UI | VERIFIED PASS (simulator); DOCUMENTED BY TEAM (testnet, Chrome) |
+| 5 | UI renders `VALID` / `INVALID` / `INDETERMINATE` and the `SIMULATED` label per handoff rules | VERIFIED (simulator states); DOCUMENTED BY TEAM (live `VALID`) |
+| 6 | Blockchain service implements §5 (health, anchors, read-back, token, same txid) | VERIFIED (code + 20 offline tests); DOCUMENTED BY TEAM (live) |
+| 7 | `npm run test:zcash` passes on testnet | DOCUMENTED BY TEAM PASS (not re-run: spends funds) |
+| 8 | Measured submit latency < `BLOCKCHAIN_ANCHOR_TIMEOUT_MS` with margin | DOCUMENTED BY TEAM PASS (2.5 s) |
+| 9 | Full 7-step demo through the browser with real Zcash → `VALID`, then `INVALID` ×2 | DOCUMENTED BY TEAM PASS; video PENDING |
+| 10 | Privacy checks in the browser Network tab | VERIFIED PASS (simulator); testnet NOT TESTED |
+| 11 | Final submission audit (secrets, README, commit SHA) | NOT RUN: needs final `main` |

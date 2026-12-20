@@ -1,213 +1,210 @@
-# MedSec — Integration Readiness Report (Phase B1: frontend + backend, simulator)
+# MedSec — Integration Readiness Report (Phase D1: final release preparation)
 
-**Date:** 2026-12-19 · **Tested commits:** backend `9c5bd7abe2865e926dacb28d7869a5f93fbf2e12` (`feature/api`, PR #1) + frontend `744a16f7d2ff6e580d7cc136918eaea9169ff0de` (`feature/ui`, PR #2), merged locally in a disposable clone (not pushed). The only later backend change in this phase is `backend/.env.example` (see §6).
+**Date:** 2026-12-20, 22:08–22:50 Astana (UTC+5). **Deadline:** 2026-12-20 23:59 Astana (18:59 UTC).
 
-Status labels: **PASS** executed and verified · **FAIL** executed and failed · **BLOCKED** dependency unavailable · **NOT RUN** · **SIMULATED** verified only against the simulator · **PENDING** awaiting implementation, authorization or confirmation.
+**Tested commits** (disposable local merge `aee8fc8`, never pushed):
 
-> The readiness estimates in §10 are internal estimates, **not** official judging scores.
-> **Full integration is not claimed.** No genuine Zcash service exists yet. Every blockchain result below comes from the development simulator.
+| Branch | PR | Commit |
+|---|---|---|
+| `feature/api` | #1 | `2f2949aab01fe75e07faf158e6f47c59bde25a15` |
+| `feature/ui` | #2 | `91d71aab0e788937dc81e6828566572015da3027` |
+| `feature/zcash` | #3 | `c7ac43c6993caaaa84d3bc89dc75b747a7164916` (contains `2f2949a`) |
+
+The D1 commit on `feature/api` changes documentation only; no backend code changed in D1.
+
+**Evidence classes:**
+- **VERIFIED**: executed or checked directly in this phase;
+- **DOCUMENTED BY TEAM**: from another developer's evidence document, which was inspected;
+- **BLOCKED**: a required dependency or environment is unavailable;
+- **NOT TESTED**: not independently executed.
+
+**Execution outcomes:** PASS / FAIL / SKIPPED / NOT RUN.
+
+> The internal estimates in §8 are **not** official judging scores. The final merged `main` does not exist yet and has **not** been tested.
 
 ## 1. Repository state
 
 | Item | Value |
 |---|---|
-| Remote branches | `main` `760ec76` (skeleton), `feature/api` `9c5bd7a`, `feature/ui` `744a16f` |
-| `feature/zcash` | **not pushed**: no blockchain service code exists on GitHub |
-| PR #1 `feature/api` → `main` | open, mergeable (`clean`), 0 reviews, not merged |
-| PR #2 `feature/ui` → `main` | open, mergeable (`clean`), 0 reviews, not merged; touches only `frontend/` |
-| Overlap / conflicts between PR #1 and PR #2 | no shared files; `git merge-tree` and a local merge: no conflicts |
+| `main` | `760ec76`, skeleton only |
+| PR #1 `feature/api` → `main` | open, mergeable `clean`, no reviews |
+| PR #2 `feature/ui` → `main` | open, `clean`; QA comment review posted in B1 (`COMMENTED`) |
+| PR #3 `feature/zcash` → **`feature/api`** | open, `clean`, `APPROVED` by `TOOleksandr-0101`. Contains all of `feature/api` up to `2f2949a` plus 6 commits touching only `blockchain/` (23 files) |
+| `feature/ui` history | rewritten by its owner after B1: `744a16f` is no longer an ancestor. Based on `main`; touches only `frontend/` (40 files) |
+| Conflicts | none: `zcash` + `ui` merge cleanly. The three PRs touch disjoint directories; root files (`README.md`, `docs/`, `.gitignore`) change only on `feature/api` |
+| Repository | public; `delete_branch_on_merge = false` |
 
-## 2. Test environment
+## 2. Merge order (based on the actual history)
 
-- Disposable clone under `/tmp`, local merge of both heads. The developer's working copy, database and `.env` were not used.
-- Fresh SQLite DB, fresh issuer keys, random `DATA_ENCRYPTION_KEY`, service token and demo password (never printed).
-- Ports: simulator `:4000`, backend `:3001`, Vite `:5173` (none were in use). Only processes started for QA were stopped, selected by port and working directory.
-- macOS, Node.js 26.13.0, npm, Google Chrome (stable channel). Node 22.13 (declared minimum): **NOT RUN** (see §9).
-- The judge startup procedure (root `README.md` §13–§16) was then re-run verbatim on a second fresh clone, with the same results.
+1. **PR #1 → `main`** with **"Create a merge commit"**.
+   - Do **not** squash or rebase. PR #3 contains the original `feature/api` commits; after a squash they would not be in `main`, so PR #3 would show all 56 backend files again and could conflict.
+2. **Retarget PR #3 to `main`** (team lead: Edit → base `main`).
+   - Because the repository does not delete merged branches, GitHub will **not** retarget it automatically.
+   - After step 1, PR #3's diff vs `main` is exactly the 23 `blockchain/` files (verified with `git diff origin/main...origin/feature/zcash` minus the backend part).
+   - Then merge PR #3 with a merge commit.
+3. **PR #2 → `main`** (merge commit). It is independent of #1 and #3, apart from runtime dependency on the API.
+4. On the final `main`:
+   - re-run the §3 commands;
+   - record the **full 40-character** SHA for the submission form.
 
-## 3. Automated results (actual)
+Every merge needs the team lead's decision. Nothing was merged or rebased by QA.
 
-| Check | Backend | Frontend |
+## 3. Automated results (VERIFIED, combined `aee8fc8`, Node 26.13, macOS)
+
+Environment:
+- disposable clone in `/tmp`;
+- fresh SQLite DB, issuer keys and random secrets;
+- simulator on `:4000`, backend `:3001`, Vite `:5173`, all free on this machine.
+
+The persistent demo runs on the team's prepared Mac and was not touched (§6).
+
+| Suite | Command | PASS | FAIL | SKIPPED |
+|---|---|---:|---:|---:|
+| Backend typecheck | `npm run typecheck` | ✓ | — | — |
+| Backend unit + HTTP integration | `npm test` | 109 | 0 | 1 (genuine Zcash e2e, opt-in) |
+| Backend dependencies | `npm audit` | 0 vulnerabilities | | |
+| Blockchain offline | `node --test *.test.mjs` | 20 | 0 | 0 |
+| Frontend typecheck / build / audit | `npm run typecheck`, `npm run build`, `npm audit` | ✓ / ✓ / 0 vulnerabilities | | |
+| Frontend (no backend) | `npm test` | 40 | 0 | 1 (DOM integration needs a password) |
+| Frontend (live simulator stack) | `MEDSEC_TEST_PASSWORD=… npm test` | 41 | 0 | 0 (now passes on Node 26 without a flag) |
+| Playwright (Chrome) | `npx playwright test` | 2 | 0 | 1 (`real-testnet.spec.ts`, opt-in) |
+| Browser network privacy capture (QA-only spec, not committed) | Playwright | 1 | 0 | 0: no private data in 27 API responses outside the holder's own `/private` view; no readable session cookie; empty `localStorage` |
+| Private marker in backend, simulator and Vite logs | grep | 0 hits | | |
+
+**NOT RUN by QA:**
+- `npm run test:zcash`: it broadcasts and spends funds; forbidden in D1;
+- `real-testnet.spec.ts`: needs the prepared demo environment;
+- the `blockchain/light` build;
+- the backend suite on exactly Node 22.13.
+
+**B1 findings, now resolved on `feature/ui` `91d71aa` (VERIFIED by the runs above):**
+- M1: the mobile Playwright scenario passes;
+- M2: the dev server binds `localhost`;
+- L1: the DOM test passes on Node 26;
+- L2: `engines` added.
+
+## 4. Genuine Zcash evidence
+
+Source: `blockchain/TESTNET_EVIDENCE.md` at `c7ac43c`.
+
+| Item | Class | Result |
 |---|---|---|
-| `npm ci` | PASS | PASS |
-| `npm run typecheck` | PASS (0 errors) | PASS (`tsc -b`, 0 errors) |
-| `npm test` (no services) | PASS: 109 passed, 1 skipped (`test:zcash`) | PASS: 32 passed, 1 skipped (real-backend DOM test needs a password) |
-| `npm test` + `MEDSEC_TEST_PASSWORD`, live simulator stack | n/a | **FAIL on Node 26**: 32 passed, 1 failed (environment, §4.2). **PASS** with `NODE_OPTIONS=--no-experimental-webstorage`: 33 passed |
-| `npm run build` | n/a (tsx) | PASS (311 kB JS, 97.8 kB gzip) |
-| `npm audit` | PASS: 0 vulnerabilities | PASS: 0 vulnerabilities |
-| Playwright `npx playwright test` | n/a | main workflow **PASS**; mobile scenario **FAIL** (test defect, §4.1); real-testnet scenario skipped (opt-in) |
+| B2 acceptance tx `0bee8b1b…cef93` | DOCUMENTED BY TEAM | `test:zcash` 1/1 passed with backend `2f2949a`: memo `MEDSEC1:<commitment>` read back and matched; `VALID` with `BLOCKCHAIN_ANCHOR: PASS`; tamper and revoked grant → `INVALID`. Runner total 93.76 s; submit and confirmation latency not retained |
+| Persistent demo tx `9184a744…0673` | DOCUMENTED BY TEAM | Submit → 202 in 2.496 s. First confirmation observed 41.806 s after 202 (includes restart, sync and 5 s polling). After a backend restart: `VALID`, 7 × PASS. Chrome `real-testnet.spec.ts` passed (frontend `91d71aa`), zero anchor POSTs |
+| D1 read-only re-check by the blockchain developer | DOCUMENTED BY TEAM | One lightwalletd server, tip 4766476: 699 and 641 confirmations; both memos matched the durable registrations. Preflight passed on Node 22.22 |
+| Public inclusion of both txids | **VERIFIED** (read-only public testnet explorer, 2026-12-20) | found at blocks 4765778 and 4765836; type "Shielded", tx version 6. An explorer cannot show memo contents |
+| Memo = commitment | DOCUMENTED BY TEAM | not independently re-decrypted (that requires the wallet) |
+| Backend ↔ service contract compatibility | VERIFIED (code) + DOCUMENTED BY TEAM (live) | The service implements §5 (`/health`, `/anchors`, `/anchors/:txid`, token, `zcash-testnet`). Idempotent replay with a saved txid matches the backend's `202` handling; an ambiguous outcome → `503`, which the backend treats as "may have been broadcast" |
 
-These reproduce the numbers reported by the frontend developer (109 backend, 33 frontend), except the browser runs. See §4.
+The B1 coordination request (idempotent `POST /anchors`) is **resolved**:
+- the service persists a reservation before sending, returns the saved txid on replay, and blocks re-sending without an operation ID;
+- it starts read-only unless a one-time approval ID is set.
 
-## 4. Playwright investigation
+## 5. Defensive review (D1)
 
-The frontend report recorded 2 Playwright failures: "Chrome launch, SIGABRT, sandbox EPERM". That was an environment problem of the earlier host. On this host Chrome launches normally (`channel: "chrome"`; Google Chrome must be installed).
+Every item requested for D1 already has regression coverage. It was reviewed against `test/*.test.ts` (B1/Phase A suites) and is summarized in `QA.md` §3:
+- issuance and issuer authorization;
+- student ownership;
+- university authorization;
+- mandatory and optional claims;
+- grant and credential expiry and revocation;
+- invalid signature;
+- modified claim;
+- pending, wrong, unavailable, malformed and simulated blockchain responses, plus mode switch;
+- ambiguous timeout, duplicate anchoring, concurrent revocation;
+- persistence after restart (manual, Phase A) and session expiry.
 
-| # | Test | Result here | Classification |
-|---|---|---|---|
-| 1 | `workflow.spec.ts` › clinic → student → university → modified copy → access revocation | **PASS** (real Chrome, 3 isolated contexts, no page errors, `localStorage` empty after logout) | — |
-| 2 | `workflow.spec.ts` › mobile navigation, responsive login, disconnected service | **FAIL** | **Test defect**, not a product bug. The `login()` helper waits for a visible "Sign out" button; at 390 px it sits inside the collapsed navigation. The snapshot shows a successful login. A local one-line change (accept "Open navigation" as the signed-in signal) made it pass, then was reverted; `feature/ui` was not modified |
-| 3 | `real-testnet.spec.ts` | skipped | Needs `MEDSEC_REAL_TESTNET=1` and a confirmed real credential: **BLOCKED** |
+The invariants were confirmed by tests and live runs (VERIFIED). None of the following yields `VALID`:
+- blockchain unavailable;
+- simulation;
+- a pending confirmation;
+- a wrong commitment or txid;
+- revoked or expired access;
+- an invalid signature;
+- a modified claim.
 
-### 4.2 DOM integration test on Node ≥ 25
+**No new defect was found. No code was changed in D1.** Tracked-file scan: no `.env`, keys, wallet files or databases; only `.env.example`.
 
-`test/integration/workflow.test.tsx:212` fails with `TypeError … reading 'length'` on Node 26. Node ≥ 25 exposes a native `localStorage` global that is `undefined` without `--localstorage-file`, and it shadows jsdom's. All seven workflow steps pass before the final assertion. With `NODE_OPTIONS=--no-experimental-webstorage`: 33/33. The frontend developer used Node 24, where this does not occur. **Environment issue**; fix requested (§7).
+## 6. Demonstration environment protection
 
-## 5. Integration, privacy and authorization (live, simulator)
+- The persistent demo database, issuer keys, wallet profile and services live on the team's prepared Mac (`~/Library/Application Support/MedSec-*`). They are **absent from this machine** (checked).
+- No services were listening on 3001, 4000 or 5173 before testing.
+- The developer's local `backend/data/medsec.sqlite` was not touched. All runs used `/tmp/medsec-d1`.
+- Not executed: `npm run test:zcash`, anchor POSTs against a real service, `db:init` on any non-temporary database, wallet commands.
 
-All runs used synthetic data. A unique random marker was placed in the private clinical notes of each credential.
+## 7. Acceptance criteria (`QA.md` §7)
 
-| Scenario (through the Vite proxy) | Expected | Actual |
-|---|---|---|
-| Login, all 5 accounts, `Origin: http://localhost:5173` | 200 + `HttpOnly; SameSite=Strict; Path=/api` cookie | **PASS** |
-| Login with `Origin: http://127.0.0.1:5173` (the URL Vite prints) | — | **403** with the old example config → fixed in `.env.example` (§6) |
-| Clinic issues, anchors | 201; 202 `simulation/submitted`, `explorerUrl: null` | **SIMULATED/PASS** |
-| Second anchor while submitted | 409 | **PASS** |
-| Student grants without a mandatory claim | 400 | **PASS** |
-| University presentation | only `holderName`, `fitForStudy` values + salts; other claim names appear only as salted digest keys | **PASS** |
-| University → `/credentials/:id/private` | 403 | **PASS** |
-| Other university → presentation / submits copied presentation | 404 / `INVALID` (`ACCESS_GRANT: FAIL`) | **PASS** |
-| Verify before confirmation | `INDETERMINATE` (`BLOCKCHAIN_ANCHOR: UNAVAILABLE`) | **PASS** |
-| Verify after simulated confirmation | `INDETERMINATE` (`BLOCKCHAIN_ANCHOR: SIMULATED`), never `VALID` | **SIMULATED** |
-| Tampered `fitForStudy` | `INVALID` (`DISCLOSURE_INTEGRITY: FAIL`) | **PASS** |
-| Student revokes grant → university fetch / re-verify | 403 / `INVALID` (`ACCESS_GRANT: FAIL`) | **PASS** |
-| Clinic revokes credential → verify | `INVALID` (`REVOCATION: FAIL`) | **PASS** |
-| Audit scopes | university sees only university actors | **PASS** |
-| Marker leak scan: all HTTP responses, backend/simulator/Vite logs, SQLite file | marker only in the student's own `/private` response | **PASS** (0 hits elsewhere, incl. 0 in the DB file: encrypted) |
-| **Browser** network capture (QA-only Playwright spec, 3 roles, 27 API responses) | no marker, private field names or undisclosed values outside the holder's explicit `/private` view; no readable session cookie; empty `localStorage` | **PASS**. Positive control: marker seen only in `/api/credentials/<id>/private` |
-| UI labels | `SIMULATED — not on Zcash` in header, anchor box, result; amber `INDETERMINATE`; red `INVALID` | **PASS** (Playwright) |
-| Backend stopped while UI runs | — | proxy returns `500` with empty body. The UI shows "Cannot connect" at login; elsewhere a raw parser message is possible (L3) |
-
-## 6. Defects found and fixes in this phase
-
-| # | Severity | Where | Defect | Action |
-|---|---|---|---|---|
-| B1 | Medium | backend config example | The Vite dev server prints `http://127.0.0.1:5173`; the backend allowed only `http://localhost:5173` → login `403` | **Fixed (backend):** `.env.example` lists both loopback origins. Exact match stays in place: other ports and foreign origins remain `403` (verified) |
-| M1 | Medium | `frontend/test/e2e/workflow.spec.ts:12` | Mobile scenario fails (test helper) | Requested from frontend developer |
-| M2 | Medium | `frontend/package.json` dev script | Prints an origin the default backend config rejects | Requested (`--host localhost`). B1 mitigates |
-| L1 | Low | `frontend/test/integration/workflow.test.tsx:212` | Crash on Node ≥ 25 | Requested |
-| L2 | Low | `frontend/package.json` | No `engines` | Requested |
-| L3 | Low | `frontend/src/api.ts:44` | Non-JSON error bodies surface as parse errors | Requested |
-| L4 | Low | `frontend/src/anchorSubmission.ts` | Ambiguous-anchor guard is per tab | No frontend change. Real fix is service idempotency (§8) |
-
-No critical or high defects were found in either PR. No authorization, privacy or security check was weakened. The full structured review for PR #2 is prepared for the frontend developer.
-
-## 7. Merge recommendations
-
-| | PR #1 `feature/api` | PR #2 `feature/ui` |
-|---|---|---|
-| Reviewed SHA | `9c5bd7a` (+ this report and `.env.example`) | `744a16f` |
-| API compatibility | defines v0.4.1; 20/20 endpoints match | types match the backend serializers; 18 of 20 endpoints are used, with documented query parameters only (`GET /credentials/:id` and `GET /issuers/:orgId/keys` are unused) |
-| Tests | 109 pass / 1 skipped; audit 0 | 33/33 with the Node flag; Playwright 1 pass, 1 test-defect fail |
-| Security findings | none open (adversarial review fixed earlier) | none critical/high; L3/L4 low |
-| Conflicts | none | none |
-| Critical blockers | none | none |
-| Required fixes before **final submission** | none | M1, M2, L1 (test and dev-ergonomics) |
-| Non-blocking limitations | real Zcash pending; Node 22 not run; idempotent `POST /anchors` pending | real-testnet scenario pending; claims in its report about Playwright need updating |
-| **Recommendation** | **APPROVE WITH NON-BLOCKING LIMITATIONS** (author's self-assessment; a teammate must review) | **APPROVE WITH NON-BLOCKING LIMITATIONS** |
-
-**Merge order:** PR #1 first (contract and backend that the UI depends on), then PR #2 (frontend only, no conflicts), later `feature/zcash`. Both merges require explicit team approval. Nothing was merged by QA.
-
-## 8. Blockchain timeout recovery and coordination request
-
-**Assessment (backend + frontend together):** conservative and consistent.
-
-- Backend anchor timeout: 60 s. Frontend transport timeout: 75 s, so the UI always receives the backend's answer.
-- After an ambiguous timeout the backend returns `503` ("may still have been broadcast") and never retries.
-- The UI disables new submissions until a status check finds a txid, or until the wallet owner explicitly confirms that nothing was broadcast.
-- A concurrent second POST returns `409`. Status updates are bound to the stored txid.
-- **Residual risk:**
-  - the UI guard is per tab, and the backend does not persist an "ambiguous" state;
-  - a different tab or account can therefore resubmit after a `503`;
-  - the only robust fix is on the service side.
-
-**Coordination request for the blockchain developer (`feature/zcash`); not yet agreed:**
-
-1. Implement `docs/api.md` §5 exactly: `GET /health`, `POST /anchors`, `GET /anchors/:txid`, `X-Service-Token`, and an honest `mode` (`zcash-testnet`).
-2. **Make `POST /anchors` idempotent per commitment.** Persist `commitment → pending` before broadcasting and `commitment → txid` after. A repeated request for the same commitment returns the existing txid (`200`/`202`) and never broadcasts twice. If this is not feasible, say so; the backend would then need a persisted "ambiguous" anchor state, which is a contract change (v0.5) and must be agreed.
-3. Return from `POST /anchors` within 60 s, or tell us the measured latency so `BLOCKCHAIN_ANCHOR_TIMEOUT_MS` can be adjusted. Keep wallet sync out of the request path if possible.
-4. Answer `GET /anchors/:txid` within 5 s, returning the commitment **read back from the memo** and the confirmation count.
-5. Push the branch early, with start commands, env variable names (no values), the chosen transaction type and wallet tooling.
-6. The wallet owner funds the testnet wallet and explicitly authorizes the test transactions. Never commit seeds, spending or viewing keys.
-7. After the first confirmed transaction, keep one confirmed synthetic credential as the honest backup for the demo (`DEMO_CREDENTIAL_ID`).
-
-## 9. Acceptance criteria (`QA.md` §7)
-
-| # | Criterion | Tested SHA | Method | Status | Evidence / remaining dependency |
+| # | Criterion | Tested SHA | Class / outcome | Evidence | Remaining limitation / action |
 |---|---|---|---|---|---|
-| 1 | Backend tests, typecheck, audit clean | `9c5bd7a` | fresh clone ×2 | **PASS** | 109/1 skipped, 0 errors, 0 vulns. Node 22.13 **NOT RUN** (only Node 26 available; installing another runtime was blocked here) |
-| 2 | Clean install + health 200 | `9c5bd7a` | fresh clone ×2 | **PASS** | `GET /api/health` 200 directly and via Vite |
-| 3 | Vite proxy + login cookie | merge of `9c5bd7a`+`744a16f` | curl via :5173, Playwright | **PASS** | cookie attributes verified; `127.0.0.1` origin fixed in `.env.example` (B1) |
-| 4 | Three role flows in the UI | same | Playwright (real Chrome) + DOM integration | **SIMULATED** | all 7 steps pass against simulator; real anchor BLOCKED |
-| 5 | UI renders `VALID` / `INVALID` / `INDETERMINATE` + simulation label | same | Playwright, component tests | **SIMULATED** | `INVALID`, `INDETERMINATE`, label: live. `VALID`: component test only; a live `VALID` needs real Zcash |
-| 6 | Blockchain service implements §5 | — | — | **BLOCKED** | no `feature/zcash` |
-| 7 | `npm run test:zcash` passes | — | — | **BLOCKED** | service + funded wallet + owner authorization |
-| 8 | Measured latency below timeouts | — | — | **BLOCKED** | real service |
-| 9 | Full 7-step browser demo with real Zcash | — | — | **BLOCKED** | real service. The simulated equivalent passes (row 4) |
-| 10 | Browser Network privacy checks | merge | Playwright network capture + HTTP scan | **SIMULATED** | PASS with the simulator; repeat once on testnet |
-| 11 | Final submission audit | merge | history secret scan, tracked-file scan | **PENDING** | scans clean so far (no keys, `.env`, DB, wallet files; only `.env.example`). Final SHA, names, license, video pending |
+| 1 | Backend tests, typecheck, audit | `2f2949a` (in `aee8fc8`) | VERIFIED / PASS | §3 | Node 22.13 exactly: NOT RUN (owner) |
+| 2 | Clean install + health 200 | `aee8fc8` | VERIFIED / PASS | fresh clone, `npm ci`, health via Vite | — |
+| 3 | Vite proxy + login cookie | `aee8fc8` | VERIFIED / PASS | Playwright, curl | — |
+| 4 | Three role flows in the UI | `aee8fc8` (simulator) · `91d71aa`+`2f2949a` (testnet) | VERIFIED / PASS (simulator) + DOCUMENTED BY TEAM (testnet Chrome) | §3, §4 | re-run on final `main` |
+| 5 | UI renders `VALID`/`INVALID`/`INDETERMINATE` + simulation label | same | VERIFIED (INVALID, INDETERMINATE, label) + DOCUMENTED BY TEAM (live `VALID` in Chrome) | §3, §4 | — |
+| 6 | Blockchain service implements §5 | `c7ac43c` | VERIFIED (code, 20 offline tests) + DOCUMENTED BY TEAM (live) | §4 | D1 service checks not yet deployed on the demo Mac (team doc) |
+| 7 | `npm run test:zcash` passes | `2f2949a` + `11e193c` | DOCUMENTED BY TEAM / PASS | TESTNET_EVIDENCE B2 | not re-run (spends funds) |
+| 8 | Measured latency below timeouts | persistent run | DOCUMENTED BY TEAM / PASS | 2.5 s submit (< 60 s); reads within 5 s | B2 latency lines not retained |
+| 9 | Full browser demo with genuine Zcash | `91d71aa` + `2f2949a` + `11e193c` | DOCUMENTED BY TEAM / PASS | Chrome `real-testnet.spec.ts`; `VALID` 7 × PASS | final video PENDING |
+| 10 | Browser network privacy checks | `aee8fc8` | VERIFIED / PASS (simulator) | §3 | not repeated on testnet: NOT TESTED |
+| 11 | Final submission audit | — | NOT RUN | — | needs final `main` SHA, names, license, video (§9) |
 
-Criteria 6–9 depend **only** on genuine Zcash. Criteria 5, 10 and 11 need one final re-run after it.
+## 8. Judging readiness (internal, evidence-based, not official scores)
 
-## 10. Preliminary readiness by judging category (internal estimate)
-
-| Category (weight) | Verified evidence | Missing | Risks / recommended fixes | Estimate |
+| Category | Evidence | Strengths | Limitations / risks | Estimate (0–5) |
 |---|---|---|---|---|
-| **Functionality (30%)** | Complete UI for 3 roles; backend 109 tests; browser workflow passes end to end (simulator); fresh-clone procedure reproducible; conservative error handling | Real anchor in the flow | Mobile test, dev-host origin (fixes requested) | **Medium–high** |
-| **Use of Zcash (25%)** | Commitment-only, memo design; strict evidence model; timeouts and ambiguity handling; simulation never shown as Zcash | Any real testnet transaction, memo read-back, confirmation handling on testnet | **Highest risk.** Without it no `VALID`, and Zcash usage is only designed, not demonstrated | **Low** until `test:zcash` passes |
-| **Usefulness & Creativity (20%)** | Field-level, time-limited, revocable student consent; real admission use case; clear UI | Video | — | **Medium–high** |
-| **Privacy & Security (15%)** | AES-GCM, Ed25519, salted digests, RBAC + object checks, CSRF, sessions; browser network capture clean; adversarial review | Key management beyond disk; metadata limits documented | Trust assumptions documented in README | **High** |
-| **Code & Docs (10%)** | Typed code, 110 + 33 tests, Playwright, contract, README, QA, DEMO, DEFENSE, this report | Team names, license, official template check | Docs must be updated after Zcash | **High** |
+| **Functionality (30%)** | §3, §4 | Complete 3-role UI; all tests green on the combined code; genuine `VALID` in Chrome (team) | Final `main` untested; demo depends on one prepared machine | **4** |
+| **Use of Zcash (25%)** | §4 | Two genuine shielded testnet transactions; memo read-back and comparison; durable anti-duplicate reservations; read-only mode; inclusion publicly checkable | One lightwalletd source; memo match is team-documented; trust in the service | **4** |
+| **Usefulness & Creativity (20%)** | `docs/PRODUCT.md` | Real admission use case; field-level, time-limited, revocable consent; shielded commitment avoids public hash targets | No user validation; not ZK | **4** |
+| **Privacy & Security (15%)** | §3, §5, B1 report | Server-side authorization and ownership; Ed25519, salted digests, AES-GCM; network capture clean; adversarial review | Keys on disk, no rotation; central trust; metadata | **4** |
+| **Code & Documentation (10%)** | README, `docs/api.md`, QA, DEFENSE, DEMO, PRODUCT | 170+ automated tests across 3 parts; contract; reproducible simulator setup; honest evidence labels | Team names and license missing (README requirement), unresolved | **4** (3 if names/license stay missing) |
 
-## 11. Final submission checklist
+## 9. Final submission checklist
 
-| Item | Status |
-|---|---|
-| Repository access (public, correct remote) | PASS |
-| Final commit SHA recorded | PENDING (after merges) |
-| PR #1 and PR #2 approved by the team | PENDING |
-| No merge conflicts | PASS (as of `9c5bd7a` + `744a16f`) |
-| No committed secrets / private keys / wallet credentials / DB files | PASS (history + tracked-file scan; repeat on final SHA) |
-| No real patient information | PASS (synthetic only) |
-| Confirmed team member names | **PENDING: blocker.** Names unknown to QA; not invented |
-| Confirmed licensing decision | **PENDING: blocker.** Team decision |
-| Complete root README | PASS for current state; Zcash sections PENDING |
-| Accurate AI assistance disclosure | PASS (backend: Claude; frontend: OpenAI Codex, per `frontend/README.md`) |
-| Third-party attribution | PASS (backend + frontend dependencies listed) |
-| Working installation and startup commands | PASS (simulator; verified on a fresh clone). Real Zcash: PENDING |
-| Reproducible automated tests | PASS backend. Frontend: PASS with the Node flag; Playwright mobile FAIL until M1 is fixed |
-| Successful browser demonstration | SIMULATED |
-| Genuine Zcash transaction evidence | BLOCKED |
-| Verified commitment comparison (memo = payload hash) | BLOCKED |
-| Accurate privacy and security claims | PASS (README wording reviewed) |
-| Three-minute demonstration video | PENDING (plan: `backend/DEMO.md` §4) |
-| Known limitations documented | PASS |
-| Official submission requirements satisfied | **PENDING:** the official template was not available to QA; verify against it |
+Owners: **TL** = team lead, **BE** = backend, **FE** = frontend, **BC** = blockchain. Unverified items are not marked complete.
 
-## 12. Remaining genuine Zcash dependencies (exact)
+| Area | Item | Status | Owner |
+|---|---|---|---|
+| Repository | URL `https://github.com/TOOleksandr-0101/MedSec`, public | ✅ VERIFIED | — |
+| | PRs approved: #1 none, #2 comment only, #3 approved | ⏳ | TL |
+| | Merge order of §2 (merge commits; retarget #3) | ⏳ | TL |
+| | Final `main` full 40-char SHA | ⏳ | TL |
+| | No unresolved conflicts | ✅ VERIFIED (branches) | — |
+| | Human Git author on new commits | ✅ (BE commits use the configured human author) | all |
+| | No secrets, private keys, wallet credentials, viewing keys, persistent DBs in tracked files | ✅ VERIFIED (tracked-file scan of `aee8fc8`); repeat on final `main` | BE |
+| | No real patient information | ✅ synthetic only | — |
+| Documentation | README (template sections, diagrams, 7 checks, visibility table, evidence, tests, limitations) | ✅ | BE |
+| | `docs/PRODUCT.md`, `docs/api.md`, install + simulator + genuine setup | ✅ | BE |
+| | Team member names in README | ❌ **PENDING** | TL |
+| | License decision (official README checklist includes it) | ❌ **PENDING** | TL |
+| | AI disclosure: blockchain part | ❌ **PENDING** | BC |
+| | Dependency attribution | ✅ | BE |
+| Functionality | Backend/frontend/blockchain tests, typecheck, build | ✅ VERIFIED on combined branches; ⏳ on final `main` | BE |
+| | Clinic / student / university workflows, selective disclosure, tamper, revocation | ✅ VERIFIED (simulator) | — |
+| | Genuine Zcash verification, persistent demo credential | ✅ DOCUMENTED BY TEAM; preflight before recording | BC |
+| | Safe blockchain failure handling | ✅ VERIFIED (tests) | — |
+| Submission | Official requirements reviewed (hackmd guide, submit page, README template) | ✅ | BE |
+| | Project description, category "Records & Verification" | ⏳ | TL |
+| | Teammates' Luma emails, KZ phone, university | ⏳ | TL |
+| | Video ≤ 3:00, posted in the Telegram submission topic, link accessible | ⏳ | TL / FE |
+| | Form submitted with the full commit hash before 23:59 Astana; confirmation received | ⏳ | TL |
 
-1. Push `feature/zcash` with a service implementing §5 (§8 items 1–5).
-2. Funded testnet wallet, and **explicit authorization from the wallet owner** for each test transaction.
-3. Run `cd backend && ZCASH_E2E=1 npm run test:zcash` against it (see `QA.md` §6). Record submit latency and time to confirmation in §8.
-4. Live 3-service browser run: `VALID` with 7 × PASS, network capture repeated, `real-testnet.spec.ts` with `MEDSEC_REAL_TESTNET=1`.
-5. Update component statuses in the root README and this report; final audit on the final SHA.
+## 10. Remaining issues by severity
 
-## 13. Recommended next actions
+| Severity | Item | Blocks submission? |
+|---|---|---|
+| CRITICAL | PRs not merged; final `main` SHA not available | **Yes**: the form needs a commit from the default branch |
+| HIGH | Team member names missing in README | Yes, per the official README checklist |
+| HIGH | License not chosen | Yes, the README checklist has a license section (stating "not chosen" is honest but incomplete) |
+| HIGH | Video not recorded | **Yes** |
+| MEDIUM | Blockchain AI disclosure missing | Required by the AI rules ("disclose significant AI-generated code") |
+| MEDIUM | Final `main` not re-tested | No, but strongly recommended |
+| LOW | Node 22.13 exact run; alternative zcashd adapter not live-tested; one lightwalletd source | No: acceptable prototype limitations |
 
-1. **Frontend developer:** fix M1, M2, L1 (+ L2, L3 optional), then update `frontend/INTEGRATION_READINESS.md` (the mobile scenario has not passed yet).
-2. **Blockchain developer:** answer the §8 coordination request; push the branch.
-3. **Team:** review PR #1 and PR #2; merge PR #1, then PR #2. Provide team names and the license decision.
-4. **Owner:** run the backend suite once on Node 22.13 (`nvm use 22.13 && npm ci && npm test`) to close the NOT RUN item.
-5. **Phase B2** only when the Zcash service exists and the wallet owner authorizes transactions.
+## Appendix: Phase B1 (2026-12-19)
 
-## Appendix: Phase A (backend only, `154079e`)
+Frontend `744a16f` + backend `9c5bd7a` were tested with the simulator. Results:
+- backend 109/1 skipped; frontend 33 with a Node flag; Playwright 1 pass, 1 test-defect fail;
+- `.env.example` origin fix;
+- PR #2 review M1–L4 posted.
 
-Clean install, tests, readable config errors, persistence after restart and env overrides all **PASS**. Phase A defects fixed:
-
-- a separate 60 s anchor timeout, with ambiguous-outcome messaging;
-- bounded demo polling;
-- a readable config error;
-- two documentation overstatements;
-- 5 added tests.
-
-Process note: early in Phase A, test servers were stopped by a process-name match, which could also have stopped a developer's own server. Since then only QA processes are stopped, selected by port and working directory.
+M1, M2, L1 and L2 were fixed on `feature/ui` before D1. Phase A details: earlier revisions of this file in Git history.

@@ -1,0 +1,8 @@
+.build/
+*.seed
+*.env
+*.params
+*.sqlite*
+blocks/
+receive.txt
+birthday

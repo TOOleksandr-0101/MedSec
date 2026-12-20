@@ -9,7 +9,7 @@ const unavailable = () => { throw new Error('Unavailable'); };
 export function readMemo(outputs) {
   const matches = [];
   for (const {pool,memo} of outputs) {
-    if (!['orchard','sapling'].includes(pool) || typeof memo !== 'string' ||
+    if (!['orchard','sapling','ironwood'].includes(pool) || typeof memo !== 'string' ||
         !/^[0-9a-fA-F]{1024}$/.test(memo)) continue;
     const bytes = Buffer.from(memo,'hex');
     const match = /^MEDSEC1:([a-f0-9]{64})$/.exec(bytes.subarray(0,72).toString('latin1'));

@@ -1,5 +1,11 @@
 # MedSec testnet service (B2, live acceptance pending)
 
+For the **macOS arm64 light wallet** used in B2, follow [light/README.md](light/README.md).
+It uses ZODL 8.2.1 and lightwalletd. The backend HTTP contract stays the same.
+Run only one adapter. The live MedSec anchor and E2E verdict are still pending.
+
+## Alternative zcashd RPC setup
+
 Node 22.13+ with built-in SQLite. Run from blockchain with `node start.mjs`.
 Offline tests use injected RPC fixtures only. Run `node --test service.test.mjs`.
 

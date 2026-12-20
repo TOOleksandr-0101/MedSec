@@ -18,7 +18,7 @@ export function readMemo(outputs) {
   return matches.length===1 ? matches[0] : null;
 }
 
-export function service({db,rpc,token,address,approval}) {
+export function service({db,rpc:adapter,token,address,approval}) {
   if (!token || token.length<32) throw new Error('Set a strong service token');
   const key = Buffer.from(token);
   db.exec(`PRAGMA synchronous=FULL;
@@ -26,6 +26,16 @@ export function service({db,rpc,token,address,approval}) {
       commitment TEXT PRIMARY KEY, approval TEXT UNIQUE NOT NULL, op TEXT, txid TEXT UNIQUE
     ) STRICT`);
   const lookup = db.prepare('SELECT * FROM anchors WHERE commitment=?');
+
+  // Native RPC replies can omit labels. Never relabel an explicit conflict.
+  function checked(reply) {
+    if ((reply?.mode!==undefined && reply.mode!==network.mode) ||
+        (reply?.network!==undefined && reply.network!==network.network)) unavailable();
+    return reply;
+  }
+  async function rpc(method,args) {
+    return checked(await adapter(method,args));
+  }
 
   async function ready() {
     const info = await rpc('getblockchaininfo');
@@ -58,9 +68,11 @@ export function service({db,rpc,token,address,approval}) {
     const deadline = Date.now()+50000;
     do {
       const [job] = await rpc('z_getoperationstatus',[[row.op]]);
+      checked(job);
       if (job?.id!==row.op) unavailable();
-      if (job.status==='success' && hex.test(job.result?.txid)) {
-        db.prepare('UPDATE anchors SET txid=? WHERE commitment=? AND txid IS NULL').run(job.result.txid,c);
+      const txid = checked(job.result)?.txid;
+      if (job.status==='success' && typeof txid==='string' && hex.test(txid)) {
+        db.prepare('UPDATE anchors SET txid=? WHERE commitment=? AND txid IS NULL').run(txid,c);
         return lookup.get(c).txid;
       }
       if (!['queued','executing'].includes(job.status)) unavailable();
@@ -69,7 +81,7 @@ export function service({db,rpc,token,address,approval}) {
     unavailable();
   }
 
-  async function read(txid) {
+  async function read(txid,tipHeight) {
     const result = {txid,status:'not_found',commitment:null,confirmations:0,
       blockTime:null,blockHeight:null,explorerUrl:null};
     let tx;
@@ -82,9 +94,11 @@ export function service({db,rpc,token,address,approval}) {
     result.commitment = readMemo(view.outputs);
     result.status = 'pending';
     if (tx.confirmations>0) {
+      if (typeof tx.blockhash!=='string' || !tx.blockhash) unavailable();
       const block = await rpc('getblockheader',[tx.blockhash]);
-      if (block.hash!==tx.blockhash || !(block.confirmations>=1) ||
-          !Number.isSafeInteger(block.height)) unavailable();
+      if (block.hash!==tx.blockhash || !Number.isSafeInteger(block.confirmations) ||
+          block.confirmations<1 || !Number.isSafeInteger(block.time) || block.time<1 ||
+          !Number.isSafeInteger(block.height) || block.height<1 || block.height>tipHeight) unavailable();
       Object.assign(result,{status:'confirmed', confirmations:Math.min(tx.confirmations,block.confirmations),
         blockHeight:block.height,blockTime:new Date(block.time*1000).toISOString()});
     }
@@ -117,8 +131,7 @@ export function service({db,rpc,token,address,approval}) {
       }
       const path = /^\/anchors\/([0-9a-f]{64})$/.exec(req.url);
       if (req.method==='GET' && path) {
-        await ready();
-        return send(200,await read(path[1]));
+        return send(200,await read(path[1],await ready()));
       }
       return fail(404,'NOT_FOUND');
     } catch { return fail(503,'WALLET_UNAVAILABLE'); }

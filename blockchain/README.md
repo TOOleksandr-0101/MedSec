@@ -1,5 +1,12 @@
 # MedSec testnet service (B2 acceptance passed)
 
+- [Prepared Mac startup and read-only preflight](DEMO_HANDOFF.md)
+- [Privacy model, Why Zcash, judge Q&A and video script](WHY_ZCASH.md)
+- [D1 checks and historical measurements](TESTNET_EVIDENCE.md)
+
+For the existing demo use the handoff only. Keep sending disabled.
+The D1 service changes require review before deployment.
+
 For the **macOS arm64 light wallet** used in B2, follow [light/README.md](light/README.md).
 It uses ZODL 8.2.1 and lightwalletd. The backend HTTP contract stays the same.
 Run only one adapter. The real testnet E2E returned VALID with BLOCKCHAIN_ANCHOR PASS.
@@ -10,7 +17,7 @@ The original E2E used an in-memory backend. Do not rerun it to prepare the brows
 ## Alternative zcashd RPC setup
 
 Node 22.13+ with built-in SQLite. Run from blockchain with `node start.mjs`.
-Offline tests use injected RPC fixtures only. Run `node --test service.test.mjs`.
+Offline tests use injected RPC fixtures only. Run `node --test *.test.mjs`.
 
 Wallet owner: use a dedicated synced zcashd testnet wallet and authenticated
 loopback RPC at 127.0.0.1:18232. Verify the wallet has finished scanning,

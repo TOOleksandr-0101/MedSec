@@ -68,63 +68,54 @@ on the same path every 5 s once the bridge was back.
 | After backend restart | Same credential, txid and confirmed record in SQLite. Read-only memo matched the stored commitment. University verification returned VALID with all seven checks PASS, including BLOCKCHAIN_ANCHOR. |
 | Browser | Frontend 91d71aa, backend 2f2949a, adapter code 11e193c. Chrome real-testnet.spec.ts passed in 6.0 s total with zero anchor POSTs. |
 
-These timings apply only to the persistent run. The browser reused an active
-seven-day synthetic grant. Revoke it before a student sharing walkthrough
-if a fresh grant is required. No new blockchain registration is needed.
+These measurements belong to the persistent run only. Use the
+[prepared Mac handoff](DEMO_HANDOFF.md) for startup and grant reuse.
 
-The following assumes the prepared private profiles and installed dependencies.
-Use three terminals. Keep all three processes alive while presenting. Skip a
-start command if its process already owns that port. Do not run db:init, demo,
-test:zcash, wallet init or a simulator on this profile.
+## D1 read-only verification, 2026-12-20
 
-1. In blockchain/light on this branch, use Node 22.13+ and the build from
-   [the adapter instructions](light/README.md). Start the read-only bridge.
-   The installed copy on the wallet Mac is equivalent. Run only one copy.
+**VERIFIED** at 17:00:59 UTC. The testnet.zec.rocks lightwalletd endpoint
+reported chain "test" and tip 4766476. Both compact blocks contained the
+respective full transaction IDs above in wire byte order and Ironwood
+actions. Block hashes matched the local wallet's block records.
+Confirmations are tip minus inclusion height plus one at that snapshot.
 
-```sh
-unset MEDSEC_TESTNET_APPROVAL
-node bridge.mjs
-```
+| Registration | Height | Confirmations | Private wallet check |
+| --- | ---: | ---: | --- |
+| B2, first txid above | 4765778 | 699 | Exact MEDSEC1 memo matched persistent registration |
+| Persistent demo, second txid above | 4765836 | 641 | Exact MEDSEC1 memo matched persistent registration |
 
-2. In backend on the same Mac, use the existing private files. Leave the
-   issuer keys, encryption key, database and wallet profile in place.
+The inclusion check used one light server. It was not full-node validation.
+Public inclusion does not disclose memo contents. Separately, the operator
+read previously decrypted Ironwood notes from local SQLite in read-only mode,
+restored zero padding, parsed the memo and compared it with the durable
+registration for each txid. D1 did not request fresh decryption or publish
+the commitments. The original B2 backend record was ephemeral.
 
-```sh
-umask 077
-W="$HOME/Library/Application Support/MedSec-Testnet"
-D="$HOME/Library/Application Support/MedSec-Persistent-Demo"
-node --env-file="$W/service.env" --env-file="$D/demo.env" --import tsx src/server.ts
-```
+At 17:06:47 UTC the [preflight](preflight.mjs) passed on Node 22.22.0.
+Authenticated synced testnet health, backend and frontend proxy health,
+open database ownership, the persistent canonical payload digest, confirmed
+anchor, cached memo and active university grant were checked. The prepared
+bridge remained in read-only startup mode with service code matching
+11e193c. Health alone cannot attest to disabled signing. No D1 submission,
+wallet reset, backend restart or demo data edits.
 
-3. In the separate frontend checkout at 91d71aa, run `npm run dev`. Open
-   http://localhost:5173. The Vite proxy calls the backend on 3001, which calls
-   the authenticated bridge on 127.0.0.1:4000. Check /api/health via Vite.
-   A direct browser visit to /health without a service token should return 401.
+**VERIFIED offline** from blockchain with Node 22.22.0, using only fake RPC
+and temporary SQLite. Baseline 2/2. Run `node --test *.test.mjs` for D1,
+20 passed, zero failed or skipped. Six new cases initially accepted
+conflicting mode/network or malformed block evidence. The service now
+rejects these replies. Tests also cover simulated job results, authentication,
+input boundaries, redaction, missing and mismatched memos, concurrent requests,
+restart and timeouts before and after operation ID persistence.
 
-For a new registration only, require separate owner approval. Stop the read-only
-bridge, enable a single approval as described in light/README.md and verify sync.
-Use the authenticated clinic POST /api/credentials/{id}/anchor once. Record time
-to 202 and poll GET on the same path until confirmed. Restore the read-only bridge.
-Check the memo against the credential, restart backend with the same files and
-verify through the university with a student grant. After the demo revoke the
-grant if appropriate. A later demo needs a fresh grant if revoked.
+A reservation persists before sending. Replays return a saved txid or poll
+a saved operation. No operation ID means manual reconciliation. A 503
+does not prove that nothing was sent. This protection assumes one intact
+registry. Read-only startup prevents new sends. Avoid POSTs even for replays
+because a saved job can still be polled and its result persisted.
 
-Only after confirmation, in a fourth terminal from frontend, run the existing
-browser scenario. The UUID is local to the prepared demo database. The command
-passes the test password privately to the child process without printing it.
-
-```sh
-D="$HOME/Library/Application Support/MedSec-Persistent-Demo"
-node --env-file="$D/demo.env" --env-file="$D/credential.env" -e '
-const {SEED_DEMO_PASSWORD, MEDSEC_REAL_CREDENTIAL_ID, PATH, HOME, TMPDIR} = process.env
-if (!SEED_DEMO_PASSWORD || !MEDSEC_REAL_CREDENTIAL_ID) process.exit(1)
-const result = require("node:child_process").spawnSync("npm",
-  ["run","test:e2e","--","real-testnet.spec.ts"], {stdio:"inherit",
-  env:{PATH,HOME,TMPDIR,MEDSEC_REAL_CREDENTIAL_ID,MEDSEC_REAL_TESTNET:"1",
-  MEDSEC_TEST_PASSWORD:SEED_DEMO_PASSWORD}})
-process.exit(result.status ?? 1)'
-```
-
-This scenario must verify all seven checks and make zero anchor POSTs.
-Keep the UUID in the local handoff. Never publish private configuration,
-keys, credentials, wallet files or browser traces.
+**DOCUMENTED BY TEAM** includes the earlier backend verdicts, negative
+cases, browser run and timings above. **NOT TESTED** in D1 includes live
+submission, fresh wallet decrypt, browser verification, alternative zcashd,
+and deployment of the new service checks. **BLOCKED** pending renewed
+review and team lead merge coordination. The existing demo can proceed
+independently on its prepared runtime.

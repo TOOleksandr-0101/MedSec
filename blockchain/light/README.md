@@ -4,7 +4,7 @@ The light adapter uses the ZODL SDK 8.2.1 and testnet.zec.rocks over TLS.
 The live B2 run confirmed a shielded self-transfer and verified the
 MEDSEC1 memo. The backend returned VALID and BLOCKCHAIN_ANCHOR PASS.
 See [TESTNET_EVIDENCE.md](../TESTNET_EVIDENCE.md) for measurements, limits and
-the persistent demo startup. The acceptance command below creates another
+the [persistent demo startup](../DEMO_HANDOFF.md). The acceptance command below creates another
 transaction and cannot populate the persistent backend.
 
 ## Wallet operator
@@ -14,7 +14,7 @@ Use Node 22.13+ and Xcode Command Line Tools. From blockchain/light run
 ```sh
 npm ci --ignore-scripts
 ./build.sh
-node --test ../service.test.mjs
+node --test ../*.test.mjs
 ```
 
 For a **new** dedicated testnet wallet only, run `node sync.cjs init` once.

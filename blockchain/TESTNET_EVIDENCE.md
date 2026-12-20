@@ -50,6 +50,28 @@ POST /api/credentials on backend 2f2949a with a separate on-disk SQLite database
 Its UUID and commitment were checked through the API and SQLite after restart.
 Its registration is independent of B2. Never attach the old txid to it.
 
+### Persistent registration verified on 2026-12-20
+
+One separately authorized clinic POST /api/credentials/{id}/anchor returned
+202 and saved the following transaction in persistent SQLite. The bridge
+restarted read-only immediately after submission. The clinic polled GET
+on the same path every 5 s once the bridge was back.
+
+| Evidence | Observed result |
+| --- | --- |
+| Demo txid | `9184a74472f75d3df0f0f9c2ae0f3a9e574c6dc7fd315da32ade880e87a00673` |
+| Mode and network | zcash-testnet, testnet |
+| Request start | 12:23:12.986 UTC |
+| Submission to HTTP 202 | 2.496 s including the local backend round trip |
+| First observed confirmation | 12:23:57.288 UTC, block 4765836, 1 confirmation |
+| Observed wait | 41.806 s after HTTP 202, 44.302 s from request start. Includes service restart, sync and polling. |
+| After backend restart | Same credential, txid and confirmed record in SQLite. Read-only memo matched the stored commitment. University verification returned VALID with all seven checks PASS, including BLOCKCHAIN_ANCHOR. |
+| Browser | Frontend 91d71aa, backend 2f2949a, adapter code 11e193c. Chrome real-testnet.spec.ts passed in 6.0 s total with zero anchor POSTs. |
+
+These timings apply only to the persistent run. The browser reused an active
+seven-day synthetic grant. Revoke it before a student sharing walkthrough
+if a fresh grant is required. No new blockchain registration is needed.
+
 The following assumes the prepared private profiles and installed dependencies.
 Use three terminals. Keep all three processes alive while presenting. Skip a
 start command if its process already owns that port. Do not run db:init, demo,

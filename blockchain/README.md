@@ -4,7 +4,8 @@ For the **macOS arm64 light wallet** used in B2, follow [light/README.md](light/
 It uses ZODL 8.2.1 and lightwalletd. The backend HTTP contract stays the same.
 Run only one adapter. The real testnet E2E returned VALID with BLOCKCHAIN_ANCHOR PASS.
 See [the evidence and persistent browser demo procedure](TESTNET_EVIDENCE.md).
-The E2E used an in-memory backend. Do not rerun it to prepare the browser demo.
+A separate persistent credential passed verification after backend restart and in Chrome.
+The original E2E used an in-memory backend. Do not rerun it to prepare the browser demo.
 
 ## Alternative zcashd RPC setup
 

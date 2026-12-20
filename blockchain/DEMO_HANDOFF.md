@@ -54,3 +54,42 @@ node --env-file="$W/service.env" --env-file="$D/demo.env" --import tsx src/serve
 - If unavailable, check the original processes, internet, wallet sync and Vite proxy. Wait for sync and rerun preflight. If the database, grant, transaction or memo differs, stop and involve the backend and wallet owners. Keep reservations intact. Never substitute a simulator or manually attach a txid.
 - Do not run `npm run db:init`, `npm run test:zcash`, transaction-producing demo scripts, `node sync.cjs init`, signing commands, anchor POSTs or wallet resets. Avoid anchor refresh GETs during preflight because they can update local state.
 - Record only the synthetic UI. Hide login, names and identifying fields, UUIDs, URLs with IDs, grants, QR codes, private configuration, balances, keys, wallet files, tokens, network panels, traces, terminals and notifications. Use only the already published demo transaction evidence if showing a txid.
+
+## Release and rollback
+
+Keep the prepared bridge on service code `11e193c` until the backend reviewer
+confirms the `c7ac43c` service diff and the release manager confirms the window,
+disclosure and rollback plan. Record the reviewed SHA separately from any
+documentation-only commits. Never switch during a presentation.
+
+1. Run preflight and require the existing active grant. From the repository root
+   verify the fallback with the following read-only checks. Require a successful
+   comparison and exactly one listener belonging to the original bridge.
+   Keep the original runtime intact. Stage only reviewed code in a separate
+   private runtime with the same adapter dependencies and existing profile.
+   Never copy or replace wallet data, registry, backend SQLite or keys.
+
+   ```sh
+   W="$HOME/Library/Application Support/MedSec-Testnet"
+   git show 11e193c:blockchain/service.mjs | cmp - "$W/runtime/service.mjs"
+   /usr/sbin/lsof -nP -iTCP:4000 -sTCP:LISTEN
+   ```
+
+2. After approval, pause UI requests. Stop only the identified bridge in its
+   terminal with Ctrl-C. Confirm it exited, no sync worker remains and port
+   4000 is free. If uncertain, stop the rollout. Leave backend and Vite running.
+   Verify the staged service bytes against the reviewed commit with the same
+   comparison. Start only that staged bridge with both approval variables unset
+   and require the read-only banner. Never run the two bridges together.
+3. Wait for sync, rerun preflight and check the existing confirmed txid via
+   authenticated GET privately. Compare the returned memo commitment to the
+   persistent credential. This lookup can refresh wallet caches. Coordinate one
+   university Verify in the UI with the active grant. Verification can append
+   backend history. Require seven PASS checks including BLOCKCHAIN_ANCHOR and
+   VALID. Do not run the grant-creating fallback or initiate registration.
+4. On regression, pause the demo and report the SHA, UTC time, failing check
+   and sanitized error immediately. Stop the candidate as in step 2. Once fully
+   stopped, use step 1 of **Start only missing processes** above to start the
+   untouched original bridge. Verify its read-only banner, sync and preflight.
+   Report the restored version and any remaining failure. If rollback fails,
+   keep the demo paused and escalate without restoring or resetting databases.

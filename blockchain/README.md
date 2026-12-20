@@ -46,3 +46,14 @@ Record submit ms, time from submit response to first observed confirmation
 (includes polling delay), network, mode, confirmation count, check and verdict.
 Compare to 60 s submit and 5 s read limits. Stop the service and restart
 read-only after the run. No wallet material or credentials in Git or issues.
+
+## AI assistance disclosure
+
+Significant parts of the Zcash service, wallet adapter integration, automated tests,
+validation tooling and documentation were developed with OpenAI Codex under team
+direction. Codex also assisted with debugging, executing checks and summarizing
+evidence. The team is responsible for review and release decisions. AI assistance
+does not constitute independent verification or a security audit.
+
+See the [release and rollback procedure](DEMO_HANDOFF.md#release-and-rollback)
+before changing the prepared Mac.
